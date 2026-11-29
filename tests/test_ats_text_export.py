@@ -26,6 +26,30 @@ class ATSTextExportTest(unittest.TestCase):
         self.assertNotIn("{{", text)
         self.assertTrue(all(not line.startswith("  ") for line in text.splitlines()))
 
+    def test_adjacent_list_items_are_separate_lines(self):
+        import sys
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import ats_text_export
+        fields = {
+            "NAME": "Jane Example",
+            "ROLES_BLOCK": (
+                '<div class="role-line"><span class="title">Engineer</span>'
+                '<span class="dates">Jan 2024 - Present</span></div>'
+                '<div class="role-sub"><ul><li>First grounded bullet.</li>'
+                '<li>Second grounded bullet.</li></ul></div>'
+            ),
+            "PROJECTS_BLOCK": (
+                '<div class="project"><div class="proj-line">'
+                '<span class="proj-name">Demo</span><span class="meta">- sample</span>'
+                '<span class="dates">2024</span></div><ul>'
+                '<li>Third grounded bullet.</li><li>Fourth grounded bullet.</li></ul></div>'
+            ),
+        }
+        text = ats_text_export.plain_text(fields)
+        self.assertIn("\n- First grounded bullet.\n- Second grounded bullet.\n", text)
+        self.assertIn("\n- Third grounded bullet.\n- Fourth grounded bullet.\n", text)
+        self.assertNotIn("First grounded bullet.Second", text)
+
     def test_missing_optional_sections_are_omitted(self):
         import sys
         sys.path.insert(0, str(ROOT / "scripts"))

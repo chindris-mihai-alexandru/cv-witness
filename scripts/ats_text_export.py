@@ -27,8 +27,26 @@ def _span(fragment: str, class_name: str) -> str:
     return html_text(match.group(1)) if match else ""
 
 
+def _items(fragment: str) -> list[str]:
+    """Return one prefixed plain-text line per <li> in an HTML fragment."""
+    return [
+        f"- {text}"
+        for match in re.findall(r"<li[^>]*>(.*?)</li>", fragment, re.S | re.I)
+        if (text := html_text(match).strip())
+    ]
+
+
 def _blocks(value: str) -> list[str]:
-    return [line for line in html_text(value).splitlines() if line.strip()]
+    """Extract block text as one line per block or list item.
+
+    Adjacent <li> tags must not be concatenated: a parser-safe TXT export needs
+    one bullet per line. Insert line breaks at block boundaries before the HTML
+    text extractor collapses whitespace, then prefix list items with "- ".
+    """
+    spaced = re.sub(r"<li\b[^>]*>", "\n- ", value, flags=re.I)
+    spaced = re.sub(r"</(?:p|div|ul|h[1-6])>", lambda m: m.group(0) + "\n",
+                    spaced, flags=re.I)
+    return [line for line in html_text(spaced).splitlines() if line.strip()]
 
 
 def plain_text(fields: dict) -> str:
@@ -98,7 +116,7 @@ def plain_text(fields: dict) -> str:
         live = re.search(r'<div class="live-line">(.*?)</div>', fragment, re.S | re.I)
         if live:
             projects.append(html_text(live.group(1)))
-        projects.extend(_blocks("".join(re.findall(r"<li[^>]*>(.*?)</li>", fragment, re.S | re.I))))
+        projects.extend(_items(fragment))
     section("PROJECTS", projects)
     section("CERTIFICATIONS", _blocks(fields.get("CERTS_BLOCK", "")))
     section("EDUCATION", _blocks(fields.get("EDUCATION_BLOCK", "")))
