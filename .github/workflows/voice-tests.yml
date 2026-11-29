@@ -26,6 +26,8 @@ jobs:
       CV_WITNESS_CI_NO_SANDBOX: ${{ matrix.os == 'ubuntu-latest' && '1' || '0' }}
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v7.0.0
         with:
           python-version: ${{ matrix.python }}
@@ -48,6 +50,8 @@ jobs:
           command -v pdfinfo
           command -v pdftotext
           command -v pdftoppm
+      - name: PII guard for tracked files and commit history
+        run: python scripts/public_pii_guard.py
       - name: Bounded fictional browser smoke check
         timeout-minutes: 2
         run: python -u scripts/ci_pdf_smoke.py

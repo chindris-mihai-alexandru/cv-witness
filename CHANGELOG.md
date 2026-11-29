@@ -15,6 +15,7 @@ public; their entries are consolidated summaries, not commit-for-commit notes.
 
 ### Changed
 
+- Public PII guard: `scripts/public_pii_guard.py` scans the tracked tree and every commit author/message, including maintainer and agent commits. It fails on real personal emails, phone numbers, personal-site or LinkedIn URLs, candidate names outside maintainer attribution, application employers in commit messages, and Vercel API tokens. Synthetic fixtures, public vendor contacts and GitHub noreply addresses are allowlisted. CI runs the guard with a full-history checkout.
 - Language levels: a candidate-confirmed self-declared CEFR label (for example `English (C1)`) is allowed on the CV when recorded in private provenance. The skill still forbids invented exam names, scores, dates or certificate claims, and still uses plain labels when no level is confirmed.
 - README: replaced the exhaustive repository tree with a short orientation table and a link to the new canonical [repository map](docs/repository-map.md). The drift guard now checks the map instead of forcing the README to carry every filename.
 
