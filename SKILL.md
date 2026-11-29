@@ -648,20 +648,22 @@ the stack-honesty audit, which are the gates that judge truth.
 
 ## English-level honesty rule
 
-A posted CEFR requirement (e.g. "English at C1") is a real gate, but the CV
-wording should not claim a level the candidate cannot back with a certificate:
+A posted CEFR requirement (e.g. "English at C1") is a real gate. Use the
+candidate's explicit, current self-assessment as written; do not upgrade or
+downgrade it yourself, and never invent a certificate or exam.
 
-- Never write a CEFR level (C1, B2) on the CV unless the candidate holds a
-  certificate for it. A fresh IELTS/CAE sitting scheduled months ahead is not a
-  level.
-- The honest, filter-safe phrasing for a candidate who genuinely works in
-  English daily (English-taught degree, professional use, open source) is
-  "professional working proficiency" - no B2 label, no C1 claim.
-- If an application form asks the CEFR level directly, answer truthfully
-  (e.g. "B2, IELTS for C1 scheduled") - a truthful form answer is safe, an
-  unbacked "C1" on the form is a lie that can surface later.
-- The interview is where actual English is demonstrated; the CV only has to
-  be honest and not auto-filtered on a false claim.
+- If the candidate confirms a CEFR level (e.g. "just say C1 for English"),
+  write that level on the CV and record the ruling in private provenance. A
+  transparent self-declared level is not a certificate claim.
+- Never add exam names, scores or dates unless the candidate holds that
+  evidence. A scheduled IELTS/CAE sitting is not a completed level.
+- If no explicit CEFR level is confirmed, use an honest plain label such as
+  "professional working proficiency"; do not infer a higher CEFR level from a
+  degree, daily work or open-source activity.
+- If an application form asks the CEFR level directly, use the candidate's
+  confirmed level. Do not answer higher than the CV or lower than the truth.
+- The interview still demonstrates actual English; the CV must not imply a
+  credential that does not exist.
 
 ## Language level standard (use CEFR, not "Cambridge")
 
@@ -684,12 +686,16 @@ Plain-label equivalents, when no certificate exists:
 
 Rules:
 - Use one framework on the CV (CEFR labels, or plain labels), not both mixed.
-- Add evidence when it exists: `English (C1, IELTS 7.5, 2025)`.
-- Without a certificate, use a plain label only. "Elementary French" is honest;
-  "French (A2)" implies a test that was never taken.
+- A candidate-confirmed self-declared CEFR label is allowed: `English (C1)`.
+  Record the user ruling in private provenance; do not add exam names, scores
+  or dates unless the candidate holds that evidence.
+- Add certificate evidence when it exists: `English (C1, IELTS 7.5, 2025)`.
+- Without a candidate-confirmed level or certificate, use a plain label only.
+  "Elementary French" is honest; "French (A2)" implies a test that was never
+  taken.
 - List languages strongest first. Drop a language below A1.
-- If the candidate is actively learning a language, say so rather than inflating
-  the level: "German (A1, learning)".
+- If the candidate is actively learning a language and has not set a CEFR
+  label, say so rather than inflating the level: "German (A1, learning)".
 
 ## Evidence, not keywords
 

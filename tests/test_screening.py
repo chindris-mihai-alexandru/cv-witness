@@ -176,6 +176,31 @@ class KnockoutSignalTests(unittest.TestCase):
             "This position requires the successful candidate to have an active security clearance.")
         self.assertEqual(signals.get("clearance"), "active security clearance")
 
+    def test_workday_blank_labels_are_not_requirements(self):
+        posting = ("Deals AI Forward Deployed Engineer\n"
+                   "locationsLuxembourg\n"
+                   "Full time\n"
+                   "The skills you bring\n"
+                   "Degree in Computer Science, Software Engineering, Data Science.\n"
+                   "Travel Requirements\n"
+                   "Available for Work Visa Sponsorship?\n"
+                   "Government Clearance Required?\n"
+                   "Job Posting End Date")
+        signals = knockout_check.extract_signals(posting)
+        self.assertEqual(signals.get("locations"), ["Luxembourg"])
+        self.assertNotIn("clearance", signals)
+        self.assertNotIn("work_auth", signals)
+
+    def test_workday_jsonld_location_overrides_body_degree_list(self):
+        posting = ('{ "jobLocation" : { "address" : { "addressCountry" : "Luxembourg", '
+                   '"addressLocality" : "Luxembourg" } }, "title" : "AI Engineer", '
+                   '"description" : "Degree in Computer Science, Software Engineering. '
+                   'Government Clearance Required? Job Posting End Date" }\n'
+                   'AI Engineer\nlocationsLuxembourg\nFull time')
+        signals = knockout_check.extract_signals(posting)
+        self.assertEqual(signals.get("locations"), ["Luxembourg"])
+        self.assertNotIn("clearance", signals)
+
     def test_city_names_resolve_to_countries(self):
         self.assertEqual(knockout_check.country_iso2("Aalborg"), "DK")
         self.assertEqual(knockout_check.country_iso2("Copenhagen"), "DK")

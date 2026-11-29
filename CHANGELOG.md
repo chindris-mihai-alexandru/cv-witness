@@ -15,10 +15,12 @@ public; their entries are consolidated summaries, not commit-for-commit notes.
 
 ### Changed
 
+- Language levels: a candidate-confirmed self-declared CEFR label (for example `English (C1)`) is allowed on the CV when recorded in private provenance. The skill still forbids invented exam names, scores, dates or certificate claims, and still uses plain labels when no level is confirmed.
 - README: replaced the exhaustive repository tree with a short orientation table and a link to the new canonical [repository map](docs/repository-map.md). The drift guard now checks the map instead of forcing the README to carry every filename.
 
 ### Fixed
 
+- Knockout screening: Workday pages that prepend JSON-LD now take location from `jobLocation.address.addressCountry` instead of a degree phrase in the description. Blank Workday labels such as "Government Clearance Required? Job Posting End Date" are no longer treated as requirements. Regression tests cover both cases.
 - Pages deploy: split artifact build and deployment into separate jobs and moved to current `checkout`, `configure-pages`, `upload-pages-artifact` and `deploy-pages` releases. The former single-job workflow uploaded the artifact successfully but the immediate metadata lookup sometimes found zero artifacts.
 - README preview: removed the decorative plus/cross marks from the generated workflow image and added a generator-level regression test.
 - Template: justified the Professional Summary paragraph. Full summary lines now share the same right edge instead of ending ragged.

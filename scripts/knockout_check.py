@@ -140,7 +140,7 @@ LOCATION_PATTERNS = [
 # explicitly. PLACE_RE can only ever capture two comma-separated tokens, so this
 # pattern is what makes multi-location postings readable.
 LOCATION_LIST_RE = re.compile(
-    r"\blocations?\s*[:=]\s*([A-Z][A-Za-z.'&/ ]+(?:,[ \t]*[A-Z][A-Za-z.'&/ ]+)*)"
+    r"\blocations?\s*[:=]?\s*([A-Z][A-Za-z.'&/ ]+(?:,[ \t]*[A-Z][A-Za-z.'&/ ]+)*)"
 )
 
 # A posting's header carries the work location. Everything after the first
@@ -184,9 +184,9 @@ CITY_DOT_MODE_RE = re.compile(
 WORK_AUTH_PATTERNS = [
     re.compile(r"\b(?:must\s+be\s+)?authorized\s+to\s+work\s+(?:in|for)\s+([A-Za-z .'-]{2,40})", re.I),
     re.compile(r"\bright\s+to\s+work\s+(?:in|for)\s+([A-Za-z .'/-]{2,60})", re.I),
-    re.compile(r"\bvisa\s+sponsorship\b", re.I),
-    re.compile(r"\bwork\s+permit\b", re.I),
-    re.compile(r"\bcitizenship\b", re.I),
+    re.compile(r"\bvisa\s+sponsorship\b(?!\s*\?)", re.I),
+    re.compile(r"\bwork\s+permit\b(?!\s*\?)", re.I),
+    re.compile(r"\bcitizenship\b(?!\s*\?)", re.I),
 ]
 
 # Security clearance is a hard gate: it is employer-sponsored, takes months and
@@ -198,7 +198,7 @@ CLEARANCE_PATTERNS = [
     re.compile(r"\b(?:SC|DV|CTC|NATO)\s+clearance\b"),
     re.compile(r"\bdeveloped\s+vetting\b", re.I),
     re.compile(r"\bsecurity\s+cleared\b", re.I),
-    re.compile(r"\bclearance\s+(?:is\s+)?(?:required|mandatory)\b", re.I),
+    re.compile(r"\bclearance\s+(?:is\s+)?(?:required|mandatory)\b(?!\s*\?)", re.I),
 ]
 
 # Country name -> ISO-3166-1 alpha-2. Only the names a posting header or a
@@ -394,6 +394,18 @@ def country_iso2(name: str) -> str | None:
     return None
 
 
+def jsonld_location(posting: str) -> str | None:
+    """Read a Workday JSON-LD jobLocation country from the first data line."""
+    first = posting.splitlines()[0] if posting.splitlines() else ""
+    if not first.lstrip().startswith("{"):
+        return None
+    country = re.search(r'"addressCountry"\s*:\s*"([^"]+)"', first)
+    if not country:
+        return None
+    value = country.group(1).strip()
+    return value if country_iso2(value) else None
+
+
 def work_rights(citizen_iso2: str | None, target_name: str, sponsorship: bool = True) -> tuple[str, str]:
     """Evaluate whether a candidate may work in a country.
 
@@ -500,8 +512,11 @@ def extract_signals(posting: str) -> dict:
             floor = mentioned[0]
         signals["education"] = floor
 
-    # Location: prefer a named place in the header over a work-mode word.
-    place = _first_place(posting)
+    # Location: prefer structured Workday JSON-LD, then a named header place,
+    # then a work-mode word. A degree list on the same line as the JSON-LD is
+    # not a place.
+    structured_place = jsonld_location(posting)
+    place = structured_place or _first_place(posting)
     if place:
         signals["location"] = place
     else:
@@ -542,6 +557,8 @@ def extract_signals(posting: str) -> dict:
     list_match = LOCATION_LIST_RE.search(posting)
     if list_match:
         places = [c.strip() for c in list_match.group(1).split(",") if c.strip()]
+    if structured_place:
+        places = [structured_place]
     if not places:
         header = BODY_HEADING_RE.split(posting, maxsplit=1)[0]
         # "Hungary - Budapest" style headers (common on Lever).
