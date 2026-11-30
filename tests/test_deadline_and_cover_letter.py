@@ -1,6 +1,7 @@
 """Deadline and cover-letter check tests (fictional dates and people only)."""
 import datetime
 import io
+import json
 import os
 import subprocess
 import sys
@@ -115,6 +116,36 @@ class DeadlineTest(unittest.TestCase):
             200, body, "/job/1", "/job/1", "IT Operations & Support Engineer",
             today=self.TODAY)
         self.assertEqual(verdict, "live")
+
+    def test_ats_status_far_from_req_id_is_still_found(self):
+        body = ('{"reqId":"123","ai_summary":"' + "x" * 20000 + '"}'
+                '{"atsStatus":"On hold","postEndDate":""}')
+        state = liveness.embedded_job_state(body, "123")
+        self.assertEqual(state["ats_status"], "On hold")
+
+    def test_mismatched_hidden_tags_do_not_hide_later_text(self):
+        body = ('<div class="phw-d-none"><p>filled notice</div>'
+                '<p>visible role text</p>')
+        self.assertNotIn("filled notice", liveness.visible_text(body))
+        self.assertIn("visible role text", liveness.visible_text(body))
+
+    def test_json_output_reports_state_without_cv_text(self):
+        response = mock.MagicMock()
+        response.__enter__.return_value = response
+        response.__exit__.return_value = False
+        response.status = 200
+        response.geturl.return_value = "https://jobs.example/job/123"
+        response.read.return_value = (
+            b'<h1>Engineer role</h1>{"reqId":"123","atsStatus":"Open","postEndDate":""}')
+        out = io.StringIO()
+        with mock.patch.object(liveness.urllib.request, "urlopen", return_value=response), \
+             redirect_stdout(out):
+            code = liveness.main(["https://jobs.example/job/123", "--expect", "Engineer", "--json"])
+        report = json.loads(out.getvalue())
+        self.assertEqual(code, 0)
+        self.assertEqual(report["verdict"], "live")
+        self.assertEqual(report["ats_status"], "Open")
+        self.assertIsNone(report["post_end_date"])
 
     def test_cli_rejects_non_http_url_without_network(self):
         with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):

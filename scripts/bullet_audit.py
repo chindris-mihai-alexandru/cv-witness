@@ -35,31 +35,31 @@ class BulletAuditError(Exception):
 
 # Action verbs that signal owned work rather than exposure.
 ACTION_VERBS = {
-    "accelerated", "achieved", "added", "automated", "built", "cut", "delivered",
-    "deployed", "designed", "developed", "drove", "eliminated", "enabled",
+    "accelerated", "achieved", "added", "applied", "automated", "built", "cut", "delivered",
+    "deployed", "designed", "developed", "directed", "drove", "eliminated", "enabled",
     "engineered", "established", "expanded", "generated", "grew", "headed",
-    "implemented", "improved", "increased", "integrated", "introduced",
-    "launched", "led", "maintained", "managed", "migrated", "modernized",
-    "negotiated", "optimised", "optimized", "owned", "pioneered", "produced",
-    "programmed", "prototyped", "reduced", "refactored", "released", "replaced",
-    "resolved", "revamped", "scaled", "shipped", "simplified", "solved",
-    "streamlined", "supported", "trained", "validated", "verified", "wrote",
-    "acted", "covered", "monitored", "coordinated", "mentored", "documented",
+    "implemented", "improved", "increased", "integrated", "introduced", "launched", "led",
+    "maintained", "managed", "migrated", "modernized", "negotiated", "optimised", "optimized",
+    "owned", "pioneered", "produced", "programmed", "prototyped", "reduced", "refactored",
+    "released", "replaced", "resolved", "revamped", "scaled", "shipped", "simplified",
+    "solved", "streamlined", "supported", "trained", "validated", "verified", "wrote",
+    "acted", "covered", "coordinated", "tracked", "monitored", "mentored", "documented",
     "tested", "audited", "hardened", "instrumented", "measured", "published",
+    "configured", "completed", "directed",
 }
 
 DUTY_VERBS = {
     "assisted", "collaborated", "contributed", "helped", "participated",
     "responsible", "worked", "supported", "provided", "used", "utilised",
-    "utilized", "involved", "handled", "dealt", "performed", "served",
-    "spent", "familiar", "exposure", "various", "several", "multiple",
-    "duties", "included", "including", "daily", "regular", "routine",
+    "utilized", "involved", "handled", "dealt", "performed", "served", "spent",
+    "familiar", "exposure", "various", "several", "multiple", "duties", "included",
+    "including", "daily", "regular", "routine",
 }
 
 METRIC_RE = re.compile(
     r"(\d[\d,.]*\s*%|\d[\d,.]*\s*(?:x|k|m|thousand|million|billion)"
     r"|\b\d[\d,]*\b|\b(?:above|below|over|under|up\s+to|at\s+least|more\s+than|"
-    r"less\s+than|no\s+more\s+than)\s+\d|\d+\+)"
+    r"less\s+than|no\s+more\s+than)\s+\d|\d\+)"
 )
 
 TOOL_RE = re.compile(
@@ -67,7 +67,8 @@ TOOL_RE = re.compile(
     r"Kotlin|Swift|R|SQL|NoSQL|PostgreSQL|MySQL|MongoDB|Redis|Elasticsearch|"
     r"AWS|Azure|GCP|Docker|Kubernetes|Terraform|Ansible|Jenkins|GitLab|GitHub|"
     r"CI/CD|Kafka|RabbitMQ|GraphQL|REST|gRPC|React|Vue|Angular|Next\.js|"
-    r"Node\.js|FastAPI|Django|Flask|Spring|\.NET|Linux|Bash|PowerShell|"
+    r"Node\.js|FastAPI|Django|Flask|Spring|"
+    r"\.NET|Linux|Bash|PowerShell|"
     r"Prometheus|Grafana|Datadog|Splunk|AppDynamics|Sentry|New\s+Relic|"
     r"Terraform|Helm|OCM|Open\s+Cloud\s+Mesh|Azure\s+DevOps|Postman|Newman|"
     r"Jira|Confluence|Figma|SAP|Pentaho|IPFS|Stripe|AdalFlow|Pydantic|"
@@ -165,8 +166,8 @@ def check_three_bullet_contract(source_html: str, min_bullets: int = 3,
 def find_bullets(cv: str) -> list[str]:
     """Extract bullet lines from a CV text layer.
 
-    PDF text extraction wraps bullets across lines, so consecutive indented
-    lines are joined into one bullet before the marker is stripped.
+    Consecutive indented lines are separate bullets, so split the buffer on
+    sentence boundaries before appending.
     """
     raw_lines = cv.split("\n")
     bullets: list[str] = []
@@ -176,9 +177,13 @@ def find_bullets(cv: str) -> list[str]:
     def flush():
         nonlocal buffer
         if buffer and in_scope:
-            cleaned = re.sub(r"^[\s•·▪‣·*-]+\s*", "", buffer)
-            if len(cleaned.split()) >= 4:
-                bullets.append(cleaned)
+            cleaned = re.sub(r"^[ \t•·▪‣·*-]+\s*", "", buffer)
+            # Split the buffer into individual bullets on sentence boundaries
+            # (period/exclamation/question followed by whitespace + capital letter).
+            for piece in re.split(r"(?<=[.!?])\s+(?=[A-Z(])", cleaned):
+                words = piece.split()
+                if len(words) >= 4:
+                    bullets.append(words[0].strip() + " " + " ".join(words[1:]))
         buffer = ""
 
     for line in raw_lines:
@@ -230,7 +235,7 @@ def bullets_from_source_html(source_html: str) -> list[str]:
 
 def audit_bullet(bullet: str) -> dict:
     """Return the elements present and missing in one bullet."""
-    first = re.split(r"[\s,;:(]+", bullet.strip().lower(), maxsplit=1)
+    first = re.split(r"[\s,;:()]+", bullet.strip().lower(), maxsplit=1)
     first_word = first[0].strip(".,;:") if first else ""
 
     has_action = first_word in ACTION_VERBS
@@ -264,8 +269,7 @@ def main() -> int:
     ap.add_argument("--min-words", type=int, default=8,
                     help="Only audit bullets with at least this many words (default 8)")
     ap.add_argument("--source-html", metavar="FILE",
-                    help="HTML source of the CV; enforces the exactly-N-bullets "
-                         "contract per role and per project (default min=max=3)")
+                    help="HTML source of the CV; enforces the exactly-N-bullets contract per role and per project (default min=max=3)")
     ap.add_argument("--bullets", type=int, default=3,
                     help="Bullets required per role/project block (default 3)")
     ap.add_argument("--max-bullets", type=int, default=None,

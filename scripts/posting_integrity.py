@@ -17,11 +17,11 @@ import sys
 import unicodedata
 from pathlib import Path
 
-HIDDEN_STYLE = re.compile(
-    r"display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\.0+)?\b|"
-    r"font-size\s*:\s*0(?:px|pt|em|rem)?\b|color\s*:\s*transparent|"
-    r"clip\s*:|position\s*:\s*absolute[^;]*left\s*:\s*-?\d{3,}", re.I)
-HIDDEN_ATTR = re.compile(r"\b(?:hidden|aria-hidden\s*=\s*['\"]true['\"])\b", re.I)
+if __package__:
+    from .html_hidden import hidden_in_attr_text
+else:
+    from html_hidden import hidden_in_attr_text
+
 COMMENT = re.compile(r"<!--.*?-->", re.S)
 NON_TEXT_BLOCK = re.compile(r"<(script|style|noscript|template|svg)\b[^>]*>.*?</\1\s*>", re.I | re.S)
 PAIR_TAG = re.compile(r"<([a-z][\w:-]*)\b([^>]*)>(.*?)</\1\s*>", re.I | re.S)
@@ -79,7 +79,7 @@ def _hidden_blocks(text: str) -> tuple[str, list[str]]:
 
     def replace(match: re.Match) -> str:
         attrs = match.group(2) or ""
-        if HIDDEN_STYLE.search(attrs) or HIDDEN_ATTR.search(attrs):
+        if hidden_in_attr_text(attrs):
             body = _excerpt(match.group(3))
             if body:
                 blocks.append(body)

@@ -12,15 +12,18 @@ public; their entries are consolidated summaries, not commit-for-commit notes.
 
 - Layout gate: `cv_layout.check_page_fill` fails any page whose bottom whitespace exceeds its top whitespace by more than 20pt (`layout_bottom_whitespace`). The mandatory `scripts/verify_layout.py` delivery gate now passes that tolerance, so an underfilled page with a large empty footer cannot be delivered. Sparse internal render fixtures remain valid because render-time geometry checks leave page fill opt-in.
 - Site: the fictional sample and project page now reflect the balanced-spacing layout and the page-fill gate.
+- Posting liveness: `--json` emits a structured verdict (`verdict`, `detail`, `ats_status`, `post_end_date`) for automated triage, with the same exit codes as the text output.
 
 ### Changed
 
 - Public PII guard: `scripts/public_pii_guard.py` scans the tracked tree and every commit author/message, including maintainer and agent commits. It fails on real personal emails, phone numbers, personal-site or LinkedIn URLs, candidate names outside maintainer attribution, application employers in commit messages, and Vercel API tokens. Synthetic fixtures, public vendor contacts and GitHub noreply addresses are allowlisted. CI runs the guard with a full-history checkout.
 - Language levels: a candidate-confirmed self-declared CEFR label (for example `English (C1)`) is allowed on the CV when recorded in private provenance. The skill still forbids invented exam names, scores, dates or certificate claims, and still uses plain labels when no level is confirmed.
 - README: replaced the exhaustive repository tree with a short orientation table and a link to the new canonical [repository map](docs/repository-map.md). The drift guard now checks the map instead of forcing the README to carry every filename.
+- Posting checks: hidden-content signals now live in one shared `scripts/html_hidden.py` module used by both `posting_integrity.py` and `check_posting_liveness.py` (DRY). Phenom's `phw-d-none` class is recognised as hidden by both gates instead of only the liveness check.
 
 ### Fixed
 
+- Posting liveness: an embedded `atsStatus` is matched to the nearest `reqId` instead of a fixed character window, so large job objects no longer hide the real state. The visible-text parser now recovers correctly from mismatched or unclosed hidden tags and still excludes scripts, styles and comments.
 - Posting liveness: hidden "job has been filled" templates on Phenom-style boards no longer produce a false closure. Closure phrases are read from visible text only, an embedded `atsStatus` decides Open / On hold / Closed, an ISO `postEndDate` is honored as a deadline, and HTML entities are unescaped before the expected-title check. Regression tests cover each case.
 - Layout gate: `layout_bullet_date_clearance` now checks each dated role or project block within its own date window, so justified full-width summary and skills lines are not compared with a date from another section. The right-part detection is shared with date inference (`_right_parts`), keeping both checks consistent.
 - Knockout screening: Workday pages that prepend JSON-LD now take location from `jobLocation.address.addressCountry` instead of a degree phrase in the description. Blank Workday labels such as "Government Clearance Required? Job Posting End Date" are no longer treated as requirements. Regression tests cover both cases.

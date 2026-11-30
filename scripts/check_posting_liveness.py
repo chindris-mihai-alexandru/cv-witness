@@ -21,7 +21,7 @@ decides (Open / On hold / Closed) and a past `postEndDate` is treated as expired
 
 Usage:
     python3 scripts/check_posting_liveness.py <url> \
-        [--expect "Role Title"] [--timeout 20]
+        [--expect "Role Title"] [--timeout 20] [--json]
 
 Exit 0 for live, 1 for dead/suspicious, 2 for tool errors. JavaScript-rendered
 boards can hide closure notices from this check: a suspicious verdict on a
@@ -30,6 +30,7 @@ board you know renders client-side means verify in a browser before tailoring.
 
 import argparse
 import datetime as _dt
+import json
 from html.parser import HTMLParser
 import html as _html
 import re
@@ -37,6 +38,11 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+
+if __package__:
+    from .html_hidden import hidden_in_attrs
+else:
+    from html_hidden import hidden_in_attrs
 
 CLOSURE_PHRASES = (
     "no longer accepting applications",
@@ -67,7 +73,6 @@ FILLED_RE = re.compile(
 
 VOID_TAGS = frozenset(("area", "base", "br", "col", "embed", "hr", "img",
                        "input", "link", "meta", "param", "source", "track", "wbr"))
-HIDDEN_CLASS = "phw-d-none"
 
 
 class _VisibleText(HTMLParser):
@@ -75,32 +80,29 @@ class _VisibleText(HTMLParser):
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.hidden = []
+        self.stack = []
         self.chunks = []
 
-    def _hidden_attr(self, attrs):
-        values = dict(attrs)
-        classes = (values.get("class") or "").split()
-        style = (values.get("style") or "").replace(" ", "").lower()
-        return (values.get("hidden") is not None
-                or values.get("aria-hidden") == "true"
-                or HIDDEN_CLASS in classes
-                or "display:none" in style
-                or "visibility:hidden" in style)
-
     def handle_starttag(self, tag, attrs):
-        if tag not in VOID_TAGS:
-            self.hidden.append(self._hidden_attr(attrs) or tag in ("script", "style"))
+        if tag in VOID_TAGS:
+            return
+        hidden = hidden_in_attrs(attrs) or tag in ("script", "style")
+        self.stack.append((tag, hidden))
 
     def handle_startendtag(self, tag, attrs):
         pass
 
     def handle_endtag(self, tag):
-        if tag not in VOID_TAGS and self.hidden:
-            self.hidden.pop()
+        if tag in VOID_TAGS:
+            return
+        for index in range(len(self.stack) - 1, -1, -1):
+            if self.stack[index][0] == tag:
+                del self.stack[index:]
+                return
+        self.stack.clear()
 
     def handle_data(self, data):
-        if not any(self.hidden):
+        if not any(hidden for _, hidden in self.stack):
             self.chunks.append(data)
 
 
@@ -123,16 +125,20 @@ def embedded_job_state(body, req_id=None):
     carries the authoritative `atsStatus` and `postEndDate`. Returns a dict or
     None when the page has no such object.
     """
+    statuses = list(re.finditer(r'"atsStatus":"([^"]+)"', body))
+    if not statuses:
+        return None
     if req_id:
         anchor = body.find('"reqId":"%s"' % req_id)
         if anchor < 0:
             anchor = body.find('"jobId":"%s"' % req_id)
-        window = body[max(0, anchor - 12000):anchor + 4000] if anchor >= 0 else ""
+        if anchor >= 0:
+            status = min(statuses, key=lambda match: abs(match.start() - anchor))
+        else:
+            status = statuses[0]
     else:
-        window = body
-    status = re.search(r'"atsStatus":"([^"]+)"', window)
-    if not status:
-        return None
+        status = statuses[0]
+    window = body[max(0, status.start() - 4000):status.end() + 4000]
     end = re.search(r'"postEndDate":"([^"]*)"', window)
     return {"ats_status": status.group(1).strip(),
             "post_end_date": end.group(1).strip() if end else ""}
@@ -273,6 +279,8 @@ def main(argv=None):
                         help="Deadline text read from a browser-rendered page, "
                              "e.g. 'November 20th'; JS-rendered boards can hide "
                              "it from the raw HTML fetch")
+    parser.add_argument("--json", action="store_true",
+                        help="Print a structured verdict instead of one text line")
     args = parser.parse_args(argv)
 
     parsed = urllib.parse.urlsplit(args.url)
@@ -281,6 +289,8 @@ def main(argv=None):
               file=sys.stderr)
         return 2
 
+    verdict = detail = None
+    state = None
     try:
         request = urllib.request.Request(
             args.url,
@@ -298,15 +308,24 @@ def main(argv=None):
         print("check-posting-liveness: invalid URL (%s)" % error, file=sys.stderr)
         return 2
     except (OSError, urllib.error.URLError) as error:
-        print("suspicious: could not reach the posting (%s)" % error)
-        return 1
+        verdict, detail, state = "suspicious", "could not reach the posting (%s)" % error, None
+        body = ""
+    else:
+        body = body
 
-    deadline_text = ("deadline for applying is " + args.deadline) if args.deadline else None
-    state = embedded_job_state(body, req_id_from_url(final_url))
-    verdict, detail = classify(status, body, final_url, args.url, args.expect,
-                               deadline_text=deadline_text,
-                               closure_text=visible_text(body), job_state=state)
-    print("%s: %s" % (verdict, detail))
+    if verdict is None:
+        deadline_text = ("deadline for applying is " + args.deadline) if args.deadline else None
+        state = embedded_job_state(body, req_id_from_url(final_url))
+        verdict, detail = classify(status, body, final_url, args.url, args.expect,
+                                   deadline_text=deadline_text,
+                                   closure_text=visible_text(body), job_state=state)
+
+    if args.json:
+        print(json.dumps({"verdict": verdict, "detail": detail,
+                          "ats_status": (state or {}).get("ats_status"),
+                          "post_end_date": (state or {}).get("post_end_date") or None}))
+    else:
+        print("%s: %s" % (verdict, detail))
     return 0 if verdict == "live" else 1
 
 
