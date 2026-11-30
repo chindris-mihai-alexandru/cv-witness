@@ -127,6 +127,20 @@ def count_block_bullets(source_html: str, kind: str) -> list[dict]:
     return blocks
 
 
+def check_exact_word_counts(source_html: str, words: int) -> list[dict]:
+    """Return role/project bullets whose word count differs from `words`."""
+    violations = []
+    for kind in CONTRACT_BLOCK_KINDS:
+        for content in _bullet_lists_for_kind(source_html, kind):
+            for index, li in enumerate(re.findall(r"<li>(.*?)</li>", content, re.S), start=1):
+                text = re.sub(r"<[^>]+>", " ", li)
+                count = len(" ".join(text.split()).split())
+                if count != words:
+                    violations.append({"kind": kind, "bullet": index,
+                                       "words": count, "expected": words})
+    return violations
+
+
 def check_three_bullet_contract(source_html: str, min_bullets: int = 3,
                                 max_bullets: int | None = None) -> list[dict]:
     """Return contract violations (blocks not within [min_bullets, max]).
@@ -256,6 +270,8 @@ def main() -> int:
                     help="Bullets required per role/project block (default 3)")
     ap.add_argument("--max-bullets", type=int, default=None,
                     help="Upper bound per block (default: same as --bullets)")
+    ap.add_argument("--exact-words", type=int, default=None,
+                    help="Require every role/project bullet from --source-html to have this word count")
     args = ap.parse_args()
 
     src = ""
@@ -267,12 +283,18 @@ def main() -> int:
             print(f"bullet-audit: {e}", file=sys.stderr)
             return 2
         violations = check_three_bullet_contract(src, args.bullets, args.max_bullets)
+        word_count_violations = (check_exact_word_counts(src, args.exact_words)
+                                 if args.exact_words is not None else [])
+        violations += word_count_violations
         if not args.json:
             print(f"=== BULLET CONTRACT: {len(violations)} block(s) outside "
                   f"{args.bullets}" + ("" if args.max_bullets is None
                                        else f"-{args.max_bullets}") + " bullets ===")
             for v in violations:
-                print(f"  {v['kind']} block #{v['index']}: {v['bullets']} bullets")
+                if "bullets" in v:
+                    print(f"  {v['kind']} block #{v['index']}: {v['bullets']} bullets")
+                else:
+                    print(f"  {v['kind']} bullet #{v['bullet']}: {v['words']} words, expected {v['expected']}")
 
     try:
         cv = read_text(args.cv)
@@ -294,7 +316,10 @@ def main() -> int:
             report["contract"] = {"kind": "exact_per_block",
                                   "min": args.bullets,
                                   "max": args.max_bullets or args.bullets,
-                                  "violations": violations}
+                                  "violations": [v for v in violations if "bullets" in v]}
+            if args.exact_words is not None:
+                report["word_count"] = {"kind": "exact_words", "words": args.exact_words,
+                                        "violations": word_count_violations}
         if bullets:
             report["summary"] = {"total": len(audited), "flagged": len(flagged)}
             report["bullets"] = audited

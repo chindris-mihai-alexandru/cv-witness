@@ -557,13 +557,18 @@ Wonsulting practice both use three per block, and the contract is the house
 rule for every tailored build:
 
 - Not two (thin) and not four (cluttered): exactly three.
-- The check is scripted, not eyeballed: run
+- The three-bullet contract is scripted, not eyeballed: run
   `python3 scripts/bullet_audit.py CV.pdf --source-html cvs/<name>.html`
   (or `--json`). It counts `<li>` inside both the canonical
   `<div class="role-sub"><ul>` / `<div class="project"><ul>` shape and the
   legacy `<ul class="role-sub">` / `<ul class="project">` shape of the HTML
   source - the PDF text layer cannot reliably group bullets under their headings. Exit 1 lists every block
   outside the contract; `--bullets N` / `--max-bullets M` relax it.
+- For a per-application uniform word count, add `--exact-words N`: every role
+  and project bullet from the source HTML must have exactly N words. The JSON
+  report includes a `word_count` block; geometry is checked separately by
+  `verify_layout.py` (`layout_bullet_date_clearance`, 10pt minimum clearance
+  from the date column).
 
 ## Stack-honesty audit (before delivery)
 

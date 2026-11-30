@@ -151,14 +151,53 @@ def check_page_fill(pages, tolerance=PAGE_FILL_TOLERANCE_PT):
     return problems
 
 
+def check_bullet_date_clearance(pages, headings=(), right_aligned=(), min_clearance=10.0):
+    """Flag indented body rows whose text runs into the right-aligned date column.
+
+    Reports point measurements only: no CV prose is echoed.
+    """
+    all_rows = [row for page in pages for row in page.get("rows", [])]
+    body = _body_rows(pages, headings) if headings and all("text" in r for r in all_rows) else all_rows
+    dates = [normalized_text(item) for item in right_aligned]
+    if not body or not dates:
+        return []
+    left = min(row["x0"] for row in body)
+    date_xs = []
+    for row in body:
+        for part in row["parts"]:
+            if part["x0"] > row["x0"] and any(part["text"].endswith(d) for d in dates):
+                date_xs.append(part["x0"])
+    if not date_xs:
+        return []
+    date_x = min(date_xs)
+    problems = []
+    for row in body:
+        if row["x0"] <= left + 6:
+            continue
+        if any(part["x0"] > row["x0"] and any(part["text"].endswith(d) for d in dates)
+               for part in row["parts"]):
+            continue
+        clearance = date_x - row["x1"]
+        if clearance < min_clearance:
+            problems.append({
+                "code": "layout_bullet_date_clearance",
+                "clearance_pt": round(clearance, 2),
+                "minimum_pt": min_clearance,
+            })
+    return problems
+
+
 def check_layout(pages, headings=(), gap_groups=(), right_aligned=(), max_left_edges=2,
-                 tolerance=1.0, fill_tolerance=None):
+                 tolerance=1.0, fill_tolerance=None, min_bullet_date_clearance=None):
     """Return problem dicts; an empty list means the geometry is consistent.
 
     Page fill is opt-in because sparse render fixtures are valid internal test
     inputs. The delivery gate (verify_layout.py) passes a tolerance and enforces it.
     """
     problems = check_page_fill(pages, fill_tolerance) if fill_tolerance is not None else []
+    if min_bullet_date_clearance is not None:
+        problems += check_bullet_date_clearance(pages, headings, right_aligned,
+                                                min_bullet_date_clearance)
     headings = [normalized_text(h) for h in headings]
     if headings:
         found, gaps = _gaps_before(pages, headings, exact=True)

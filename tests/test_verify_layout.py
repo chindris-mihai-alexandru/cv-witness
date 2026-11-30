@@ -52,6 +52,19 @@ class PageFillTests(unittest.TestCase):
         self.assertEqual(cv_layout.section_headings(values),
                          ["Professional Summary", "Skills", "Projects", "Education"])
 
+    def test_bullet_running_into_date_column_is_flagged(self):
+        pages = [{"width": 595, "height": 842, "rows": [
+            {"x0": 42, "x1": 500, "parts": [
+                {"x0": 42, "x1": 200, "text": "engineer"},
+                {"x0": 420, "x1": 500, "text": "may 2026 - present"}]},
+            {"x0": 55, "x1": 418, "parts": [
+                {"x0": 55, "x1": 418, "text": "built a short grounded bullet"}]},
+        ]}]
+        problems = cv_layout.check_bullet_date_clearance(
+            pages, right_aligned=["may 2026 - present"], min_clearance=10)
+        self.assertEqual(problems[0]["code"], "layout_bullet_date_clearance")
+        self.assertEqual(problems[0]["clearance_pt"], 2.0)
+
     def test_baseline_comparison_reports_metrics_only(self):
         reference = {"left_margin_pt": 42.0, "right_edge_pt": 558.0, "top_pt": 42.9,
                      "line_pitch_pt": 12.0, "heading_gap_pt": 15.0}

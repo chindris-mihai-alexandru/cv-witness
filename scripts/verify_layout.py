@@ -36,12 +36,14 @@ if __package__:
     from .cv_checks import CheckError, CheckFailure, MAX_BYTES, validate_pdf
     from .cv_layout import (parse_pages, check_layout, PAGE_FILL_TOLERANCE_PT,
                             LAYOUT_TOLERANCE_PT, section_headings, right_aligned_dates,
-                            layout_metrics, compare_baseline, BASELINE_TOLERANCE_PT)
+                            check_bullet_date_clearance, layout_metrics, compare_baseline,
+                            BASELINE_TOLERANCE_PT)
 else:
     from cv_checks import CheckError, CheckFailure, MAX_BYTES, validate_pdf
     from cv_layout import (parse_pages, check_layout, PAGE_FILL_TOLERANCE_PT,
                            LAYOUT_TOLERANCE_PT, section_headings, right_aligned_dates,
-                           layout_metrics, compare_baseline, BASELINE_TOLERANCE_PT)
+                           check_bullet_date_clearance, layout_metrics, compare_baseline,
+                           BASELINE_TOLERANCE_PT)
 
 
 MANDATORY_HEADINGS = ("Professional Summary", "Skills", "Professional Experience",
@@ -106,6 +108,12 @@ def main() -> int:
                 right_aligned=right_aligned_dates(pages, section_headings(expected or ordered)),
                 tolerance=LAYOUT_TOLERANCE_PT,
                 fill_tolerance=PAGE_FILL_TOLERANCE_PT,
+            )
+            layout_problems += check_bullet_date_clearance(
+                pages,
+                headings=section_headings(expected or ordered),
+                right_aligned=right_aligned_dates(pages, section_headings(expected or ordered)),
+                min_clearance=10.0,
             )
             report.setdefault("layout_problems", [])
             if layout_problems:

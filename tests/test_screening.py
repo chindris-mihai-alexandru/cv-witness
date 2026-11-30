@@ -282,6 +282,16 @@ class BulletContractTests(unittest.TestCase):
                 '<ul class="project"><li>x</li><li>y</li><li>z</li></ul>')
         self.assertEqual(bullet_audit.check_three_bullet_contract(html), [])
 
+    def test_exact_word_count_flags_mismatch(self):
+        html = (
+            '<div class="role-sub"><ul>'
+            '<li>One two three four</li><li>One two three four</li>'
+            '<li>One two three</li></ul></div>'
+        )
+        violations = bullet_audit.check_exact_word_counts(html, 4)
+        self.assertEqual(violations, [{"kind": "role-sub", "bullet": 3,
+                                       "words": 3, "expected": 4}])
+
     def test_contract_flags_a_two_bullet_role(self):
         html = ('<ul class="role-sub"><li>a</li><li>b</li></ul>'
                 '<ul class="project"><li>x</li><li>y</li><li>z</li></ul>')
