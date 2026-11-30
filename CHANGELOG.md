@@ -21,6 +21,8 @@ public; their entries are consolidated summaries, not commit-for-commit notes.
 
 ### Fixed
 
+- Posting liveness: hidden "job has been filled" templates on Phenom-style boards no longer produce a false closure. Closure phrases are read from visible text only, an embedded `atsStatus` decides Open / On hold / Closed, an ISO `postEndDate` is honored as a deadline, and HTML entities are unescaped before the expected-title check. Regression tests cover each case.
+- Layout gate: `layout_bullet_date_clearance` now checks each dated role or project block within its own date window, so justified full-width summary and skills lines are not compared with a date from another section. The right-part detection is shared with date inference (`_right_parts`), keeping both checks consistent.
 - Knockout screening: Workday pages that prepend JSON-LD now take location from `jobLocation.address.addressCountry` instead of a degree phrase in the description. Blank Workday labels such as "Government Clearance Required? Job Posting End Date" are no longer treated as requirements. Regression tests cover both cases.
 - ATS text export: adjacent `<li>` blocks are now separated onto their own lines, so the TXT fallback no longer merges role or project bullets into one string. Regression test covers adjacent list items.
 - Delivery checks: `verify_layout.py` now fails when a bullet's right edge comes within 10pt of the right-aligned date column (`layout_bullet_date_clearance`), and `bullet_audit.py --exact-words N` enforces a uniform word count across role and project bullets from the authoring HTML. Regression tests cover both.

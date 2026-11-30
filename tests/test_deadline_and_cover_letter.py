@@ -63,6 +63,59 @@ class DeadlineTest(unittest.TestCase):
         body = "We are sorry, the job you are trying to apply for has been filled."
         self.assertIn("filled", liveness.closure_detail(body))
 
+    def test_hidden_expired_template_is_not_closure(self):
+        body = ("<html><body><h1>Engineer role</h1>"
+                '<div ph-page-state="expired" class="phw-d-none">'
+                "<h2>We are sorry, the job you are trying to apply for has been filled.</h2>"
+                "</div></body></html>")
+        self.assertEqual(liveness.visible_text(body), "Engineer role")
+        self.assertIsNone(liveness.closure_detail(liveness.visible_text(body)))
+
+    def test_open_ats_status_overrides_hidden_template(self):
+        body = ('<html><body><h1>Engineer role</h1>'
+                '<div class="phw-d-none">the job you are trying to apply for has been filled</div>'
+                '<script>phApp = {"reqId":"123","atsStatus":"Open","postEndDate":""};</script>'
+                '</body></html>')
+        state = liveness.embedded_job_state(body, "123")
+        self.assertEqual(state["ats_status"], "Open")
+        verdict, detail = liveness.classify(
+            200, body, "/job/123", "/job/123", "Engineer", today=self.TODAY,
+            closure_text=liveness.visible_text(body), job_state=state)
+        self.assertEqual(verdict, "live")
+        self.assertIn("HTTP 200", detail)
+
+    def test_on_hold_ats_status_is_suspicious(self):
+        body = '<script>{"reqId":"123","atsStatus":"On hold","postEndDate":""}</script>'
+        state = liveness.embedded_job_state(body, "123")
+        verdict, detail = liveness.classify(
+            200, body, "/job/123", "/job/123", "", today=self.TODAY,
+            closure_text=liveness.visible_text(body), job_state=state)
+        self.assertEqual(verdict, "suspicious")
+        self.assertIn("On hold", detail)
+
+    def test_closed_ats_status_is_dead(self):
+        state = {"ats_status": "Closed", "post_end_date": ""}
+        verdict, detail = liveness.classify(
+            200, "Engineer role", "/job/1", "/job/1", "", today=self.TODAY,
+            job_state=state)
+        self.assertEqual(verdict, "dead")
+        self.assertIn("ATS status", detail)
+
+    def test_past_embedded_deadline_is_expired(self):
+        state = {"ats_status": "Open", "post_end_date": "2026-10-06T21:59:59.000+0000"}
+        verdict, detail = liveness.classify(
+            200, "Engineer role", "/job/1", "/job/1", "", today=self.TODAY,
+            job_state=state)
+        self.assertEqual(verdict, "expired")
+        self.assertIn("2026-10-06", detail)
+
+    def test_expected_title_with_html_entity_matches(self):
+        body = "<h1>IT Operations &amp; Support Engineer</h1>"
+        verdict, detail = liveness.classify(
+            200, body, "/job/1", "/job/1", "IT Operations & Support Engineer",
+            today=self.TODAY)
+        self.assertEqual(verdict, "live")
+
     def test_cli_rejects_non_http_url_without_network(self):
         with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
             code = liveness.main(["not a url", "--expect", "Engineer"])

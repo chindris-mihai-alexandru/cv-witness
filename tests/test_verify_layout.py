@@ -65,6 +65,44 @@ class PageFillTests(unittest.TestCase):
         self.assertEqual(problems[0]["code"], "layout_bullet_date_clearance")
         self.assertEqual(problems[0]["clearance_pt"], 2.0)
 
+    def test_justified_full_width_line_outside_date_window_is_ignored(self):
+        pages = [{"width": 595, "height": 842, "rows": [
+            {"x0": 42, "x1": 550, "text": "professional summary", "parts": [
+                {"x0": 42, "x1": 550, "text": "professional summary"}]},
+            {"x0": 55, "x1": 550, "text": "justified summary line", "parts": [
+                {"x0": 55, "x1": 550, "text": "justified summary line"}]},
+            {"x0": 42, "x1": 500, "text": "professional experience nov 2022 - apr 2025", "parts": [
+                {"x0": 42, "x1": 200, "text": "professional experience"},
+                {"x0": 420, "x1": 500, "text": "nov 2022 - apr 2025"}]},
+            {"x0": 55, "x1": 400, "text": "a short grounded bullet", "parts": [
+                {"x0": 55, "x1": 400, "text": "a short grounded bullet"}]},
+        ]}]
+        problems = cv_layout.check_bullet_date_clearance(
+            pages, headings=["Professional Summary", "Professional Experience"],
+            right_aligned=["nov 2022 - apr 2025"], min_clearance=10)
+        self.assertEqual(problems, [])
+
+    def test_each_role_uses_its_own_date_column(self):
+        pages = [{"width": 595, "height": 842, "rows": [
+            {"x0": 42, "x1": 200, "text": "professional experience", "parts": [
+                {"x0": 42, "x1": 200, "text": "professional experience"}]},
+            {"x0": 42, "x1": 500, "text": "engineer jan 2020 - jan 2021", "parts": [
+                {"x0": 42, "x1": 200, "text": "engineer"},
+                {"x0": 420, "x1": 500, "text": "jan 2020 - jan 2021"}]},
+            {"x0": 55, "x1": 400, "text": "first bullet", "parts": [
+                {"x0": 55, "x1": 400, "text": "first bullet"}]},
+            {"x0": 42, "x1": 500, "text": "engineer jan 2021 - jan 2022", "parts": [
+                {"x0": 42, "x1": 200, "text": "engineer"},
+                {"x0": 430, "x1": 500, "text": "jan 2021 - jan 2022"}]},
+            {"x0": 55, "x1": 500, "text": "overlong second bullet", "parts": [
+                {"x0": 55, "x1": 500, "text": "overlong second bullet"}]},
+        ]}]
+        problems = cv_layout.check_bullet_date_clearance(
+            pages, headings=["Professional Experience"],
+            right_aligned=["jan 2020 - jan 2021", "jan 2021 - jan 2022"], min_clearance=10)
+        self.assertEqual(len(problems), 1)
+        self.assertEqual(problems[0]["clearance_pt"], -70.0)
+
     def test_baseline_comparison_reports_metrics_only(self):
         reference = {"left_margin_pt": 42.0, "right_edge_pt": 558.0, "top_pt": 42.9,
                      "line_pitch_pt": 12.0, "heading_gap_pt": 15.0}

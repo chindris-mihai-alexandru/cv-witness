@@ -110,17 +110,30 @@ def section_headings(values):
     return [item for item in values if normalized_text(item) in wanted]
 
 
+def _right_parts(row, dates=None):
+    """Parts floated past the row's left edge, optionally matching date strings.
+
+    Shared by date inference and the clearance check so both agree on what a
+    right-aligned date looks like.
+    """
+    for part in row.get("parts", []):
+        if part.get("x0", 0) <= row.get("x0", 0):
+            continue
+        if dates is not None and not any(part.get("text", "").endswith(d) for d in dates):
+            continue
+        yield part
+
+
 def right_aligned_dates(pages, headings=()):
     """Infer float-right date strings from the same body rows the check uses."""
     body = _body_rows(pages, headings) if headings else [
         row for page in pages for row in page.get("rows", [])]
     found = []
     for row in body:
-        for part in row.get("parts", []):
+        for part in _right_parts(row):
             text = part.get("text", "")
-            if part.get("x0", 0) > row.get("x0", 0) and _DATE_PART_RE.fullmatch(text):
-                if text not in found:
-                    found.append(text)
+            if _DATE_PART_RE.fullmatch(text) and text not in found:
+                found.append(text)
     return found
 
 
@@ -152,9 +165,13 @@ def check_page_fill(pages, tolerance=PAGE_FILL_TOLERANCE_PT):
 
 
 def check_bullet_date_clearance(pages, headings=(), right_aligned=(), min_clearance=10.0):
-    """Flag indented body rows whose text runs into the right-aligned date column.
+    """Flag indented rows in a dated role/project block that reach its date column.
 
-    Reports point measurements only: no CV prose is echoed.
+    A date only shares a band with the bullets under that role or project.
+    Justified summary and skills lines span the full text width on a different
+    part of the page, so comparing them with a date from another section is a
+    false positive. Each date window runs to the next date row or section
+    heading, whichever comes first. Reports measurements only: no CV prose.
     """
     all_rows = [row for page in pages for row in page.get("rows", [])]
     body = _body_rows(pages, headings) if headings and all("text" in r for r in all_rows) else all_rows
@@ -162,28 +179,30 @@ def check_bullet_date_clearance(pages, headings=(), right_aligned=(), min_cleara
     if not body or not dates:
         return []
     left = min(row["x0"] for row in body)
-    date_xs = []
-    for row in body:
-        for part in row["parts"]:
-            if part["x0"] > row["x0"] and any(part["text"].endswith(d) for d in dates):
-                date_xs.append(part["x0"])
-    if not date_xs:
+    date_rows = [i for i, row in enumerate(body) if any(_right_parts(row, dates))]
+    if not date_rows:
         return []
-    date_x = min(date_xs)
+    heading_texts = {normalized_text(h) for h in headings}
     problems = []
-    for row in body:
-        if row["x0"] <= left + 6:
-            continue
-        if any(part["x0"] > row["x0"] and any(part["text"].endswith(d) for d in dates)
-               for part in row["parts"]):
-            continue
-        clearance = date_x - row["x1"]
-        if clearance < min_clearance:
-            problems.append({
-                "code": "layout_bullet_date_clearance",
-                "clearance_pt": round(clearance, 2),
-                "minimum_pt": min_clearance,
-            })
+    for position, index in enumerate(date_rows):
+        parts = list(_right_parts(body[index], dates))
+        date_x = min(part["x0"] for part in parts)
+        end = (date_rows[position + 1] if position + 1 < len(date_rows) else len(body))
+        for after in range(index + 1, end):
+            row = body[after]
+            if normalized_text(row.get("text", "")) in heading_texts:
+                break
+            if row["x0"] <= left + 6:
+                continue
+            if any(_right_parts(row, dates)):
+                continue
+            clearance = date_x - row["x1"]
+            if clearance < min_clearance:
+                problems.append({
+                    "code": "layout_bullet_date_clearance",
+                    "clearance_pt": round(clearance, 2),
+                    "minimum_pt": min_clearance,
+                })
     return problems
 
 

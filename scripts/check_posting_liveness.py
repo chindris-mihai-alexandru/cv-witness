@@ -14,6 +14,11 @@ Classification:
   redirected away from the posting path (typical for closed Greenhouse jobs)
 - suspicious: everything else; the candidate decides, the script never guesses
 
+Some ATS platforms (notably Phenom career sites) ship both an active job view
+and a hidden "has been filled" template in the same HTML. Closure phrases are
+read from visible text only; when the page embeds an `atsStatus`, that field
+decides (Open / On hold / Closed) and a past `postEndDate` is treated as expired.
+
 Usage:
     python3 scripts/check_posting_liveness.py <url> \
         [--expect "Role Title"] [--timeout 20]
@@ -25,6 +30,8 @@ board you know renders client-side means verify in a browser before tailoring.
 
 import argparse
 import datetime as _dt
+from html.parser import HTMLParser
+import html as _html
 import re
 import sys
 import urllib.error
@@ -57,6 +64,95 @@ TRANSIENT_STATUSES = {429, 500, 502, 504}
 FILLED_RE = re.compile(
     r"\b(job|position|role|vacancy|requisition|opportunity)\b[^.!?\n]{0,60}"
     r"\bhas been filled\b(?!\s+out)", re.I)
+
+VOID_TAGS = frozenset(("area", "base", "br", "col", "embed", "hr", "img",
+                       "input", "link", "meta", "param", "source", "track", "wbr"))
+HIDDEN_CLASS = "phw-d-none"
+
+
+class _VisibleText(HTMLParser):
+    """Collect text outside comments, scripts, styles and hidden subtrees."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.hidden = []
+        self.chunks = []
+
+    def _hidden_attr(self, attrs):
+        values = dict(attrs)
+        classes = (values.get("class") or "").split()
+        style = (values.get("style") or "").replace(" ", "").lower()
+        return (values.get("hidden") is not None
+                or values.get("aria-hidden") == "true"
+                or HIDDEN_CLASS in classes
+                or "display:none" in style
+                or "visibility:hidden" in style)
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in VOID_TAGS:
+            self.hidden.append(self._hidden_attr(attrs) or tag in ("script", "style"))
+
+    def handle_startendtag(self, tag, attrs):
+        pass
+
+    def handle_endtag(self, tag):
+        if tag not in VOID_TAGS and self.hidden:
+            self.hidden.pop()
+
+    def handle_data(self, data):
+        if not any(self.hidden):
+            self.chunks.append(data)
+
+
+def visible_text(body):
+    """Text a reader sees. Hidden 'expired job' templates must not count as closure."""
+    parser = _VisibleText()
+    try:
+        parser.feed(body)
+        parser.close()
+    except Exception:
+        return body
+    return " ".join(parser.chunks)
+
+
+def embedded_job_state(body, req_id=None):
+    """Read an ATS state embedded in a JS-rendered job page, when present.
+
+    Phenom-style boards ship both an active view and a hidden 'has been filled'
+    template, so raw closure phrases are unreliable. Their embedded job object
+    carries the authoritative `atsStatus` and `postEndDate`. Returns a dict or
+    None when the page has no such object.
+    """
+    if req_id:
+        anchor = body.find('"reqId":"%s"' % req_id)
+        if anchor < 0:
+            anchor = body.find('"jobId":"%s"' % req_id)
+        window = body[max(0, anchor - 12000):anchor + 4000] if anchor >= 0 else ""
+    else:
+        window = body
+    status = re.search(r'"atsStatus":"([^"]+)"', window)
+    if not status:
+        return None
+    end = re.search(r'"postEndDate":"([^"]*)"', window)
+    return {"ats_status": status.group(1).strip(),
+            "post_end_date": end.group(1).strip() if end else ""}
+
+
+def req_id_from_url(url):
+    match = re.search(r"/(?:job|jobs)/(\d+)", url)
+    return match.group(1) if match else None
+
+
+def iso_deadline(value, today):
+    """Parse an ISO date/time deadline; return (date, detail) or (None, None)."""
+    if not value:
+        return None, None
+    try:
+        deadline = _dt.date.fromisoformat(value[:10])
+    except ValueError:
+        return None, None
+    return deadline, "deadline %s (%s)" % (deadline.isoformat(),
+                                           "PASSED" if deadline < today else "open")
 
 
 def closure_detail(text):
@@ -112,17 +208,29 @@ def normalize(text):
     return " ".join(text.split()).lower()
 
 
+OPEN_STATES = frozenset(("open", "published", "active"))
+CLOSED_STATES = frozenset(("closed", "filled", "cancelled", "canceled",
+                           "withdrawn", "expired"))
+
+
 def classify(status, body, final_url, requested_url, expected, today=None,
-             deadline_text=None):
-    detailed = closure_detail(body)
+             deadline_text=None, closure_text=None, job_state=None):
+    today = today or _dt.date.today()
+    state = job_state or {}
+    ats = normalize(state.get("ats_status", ""))
+    detailed = closure_detail(closure_text if closure_text is not None else body)
     if detailed:
+        if ats in OPEN_STATES:
+            return "suspicious", "closure text conflicts with ATS status %s" % ats
         return ("dead" if status != 200 else "suspicious"), detailed
+    if ats in CLOSED_STATES:
+        return "dead", "ATS status: %s" % state.get("ats_status", "")
     if status in TRANSIENT_STATUSES:
         return "suspicious", "transient HTTP %d; retry later, never expired" % status
     if status in (404, 410):
         return "dead", "HTTP %d" % status
 
-    normalized_body = normalize(body)
+    normalized_body = normalize(_html.unescape(body))
     if expected and normalize(expected) not in normalized_body:
         return ("suspicious", "expected role title '%s' not found on the page"
                 % expected)
@@ -133,12 +241,20 @@ def classify(status, body, final_url, requested_url, expected, today=None,
         return ("suspicious", "redirected from %s to %s"
                 % (requested_path, final_path))
 
+    if ats and ats not in OPEN_STATES:
+        return "suspicious", "ATS status: %s; confirm with the employer" % state.get("ats_status", "")
+
     if status == 200:
         deadline, _ = find_deadline(deadline_text or body, today=today)
+        detail = None
         if deadline:
-            today = today or _dt.date.today()
             detail = "HTTP 200, expected content present, deadline %s (%s)" % (
                 deadline.isoformat(), "PASSED" if deadline < today else "open")
+        elif state.get("post_end_date"):
+            deadline, iso_detail = iso_deadline(state["post_end_date"], today)
+            if deadline:
+                detail = "HTTP 200, expected content present, %s" % iso_detail
+        if deadline:
             if deadline < today:
                 return "expired", detail
             return "live", detail
@@ -186,8 +302,10 @@ def main(argv=None):
         return 1
 
     deadline_text = ("deadline for applying is " + args.deadline) if args.deadline else None
+    state = embedded_job_state(body, req_id_from_url(final_url))
     verdict, detail = classify(status, body, final_url, args.url, args.expect,
-                               deadline_text=deadline_text)
+                               deadline_text=deadline_text,
+                               closure_text=visible_text(body), job_state=state)
     print("%s: %s" % (verdict, detail))
     return 0 if verdict == "live" else 1
 
