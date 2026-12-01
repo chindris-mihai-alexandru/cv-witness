@@ -11,6 +11,9 @@ public; their entries are consolidated summaries, not commit-for-commit notes.
 ### Added
 
 - Layout gate: `cv_layout.check_page_fill` fails any page whose bottom whitespace exceeds its top whitespace by more than 20pt (`layout_bottom_whitespace`). The mandatory `scripts/verify_layout.py` delivery gate now passes that tolerance, so an underfilled page with a large empty footer cannot be delivered. Sparse internal render fixtures remain valid because render-time geometry checks leave page fill opt-in.
+- Role-fit audit: `scripts/role_fit_audit.py` maps each posting requirement to verified evidence in `foundation.md`, classifying verdicts as matched/partial/gap. Pass `--report` for a human-readable summary.
+- Bullet audit: `scripts/bullet_audit.py` checks CV bullets for the Action + Metric + Tool pattern. A bullet missing any element is flagged for rewrite.
+
 - Site: the fictional sample and project page now reflect the balanced-spacing layout and the page-fill gate.
 - Posting liveness: `--json` emits a structured verdict (`verdict`, `detail`, `ats_status`, `post_end_date`) for automated triage, with the same exit codes as the text output.
 

@@ -76,6 +76,7 @@ def main(argv=None):
     parser.add_argument("--fields", type=Path, help="Render an arbitrary fields JSON (with a 'fields' key or a bare dict) through the canonical template instead of the synthetic sample")
     parser.add_argument("--output", type=Path, help="PDF destination when --fields is given")
     parser.add_argument("--margin-mm", type=float, help="Uniform page margin in mm (candidate baseline is 15); default keeps the template margins")
+    parser.add_argument("--max-pages", type=int, default=1, help="Max pages allowed in the rendered PDF (default 1)")
     args = parser.parse_args(argv)
     no_sandbox = os.environ.get("CV_WITNESS_CI_NO_SANDBOX") == "1"
     if args.fields:
@@ -83,8 +84,8 @@ def main(argv=None):
             raise ValueError("--fields requires --output")
         payload = json.loads(args.fields.expanduser().read_text(encoding="utf-8"))
         fields = payload["fields"] if isinstance(payload, dict) and "fields" in payload else payload
-        expected = (fields.get("NAME", ""),) + SECTION_HEADINGS
-        report = render_fields(fields, args.output.expanduser().resolve(), expected_text=expected, no_sandbox=no_sandbox, margin_mm=args.margin_mm)
+        expected = (fields.get("NAME", "" ),) + SECTION_HEADINGS
+        report = render_fields(fields, args.output.expanduser().resolve(), expected_text=expected, no_sandbox=no_sandbox, margin_mm=args.margin_mm, max_pages=args.max_pages)
         print(f"Rendered {args.output}: {report.get('pages')} page(s), {report.get('text_words')} words, passed={report.get('passed')}.")
         return
     fields = json.loads((ROOT / "examples/sample-cv.json").read_text(encoding="utf-8"))["fields"]
