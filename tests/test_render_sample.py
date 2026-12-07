@@ -3,12 +3,18 @@
 fill_template is the single DRY path used by both the public synthetic sample
 and any tailored CV, so its escaping and placeholder contract are covered here.
 """
+import io
+import json
+import tempfile
 import unittest
 import sys
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts import render_sample as rs
+from scripts.cv_checks import CheckFailure
 
 
 TEMPLATE = "<h1>{{NAME}}</h1><div>{{SKILLS_BLOCK}}</div><p>{{ROLE}}</p>"
@@ -52,6 +58,18 @@ class FillTemplateTests(unittest.TestCase):
         self.assertIn("--m-bottom: 15mm", out)
         self.assertIn("--font: 9.3pt", out)  # non-margin tokens untouched
         self.assertNotIn("18mm", out)
+
+    def test_fields_cli_surfaces_the_check_report(self):
+        report = {"passed": False, "pages": 2, "problems": [{"code": "page_limit", "actual": 2, "maximum": 1}]}
+        with tempfile.TemporaryDirectory() as temporary:
+            fields = Path(temporary) / "fields.json"
+            fields.write_text(json.dumps({"NAME": "Alex"}), encoding="utf-8")
+            output = io.StringIO()
+            with mock.patch.object(rs, "render_fields", side_effect=CheckFailure(report)), \
+                    redirect_stdout(output), self.assertRaises(SystemExit) as raised:
+                rs.main(["--fields", str(fields), "--output", str(Path(temporary) / "cv.pdf")])
+        self.assertEqual(raised.exception.code, 1)
+        self.assertEqual(json.loads(output.getvalue())["problems"][0]["code"], "page_limit")
 
     def test_sample_fields_match_canonical_template(self):
         import json

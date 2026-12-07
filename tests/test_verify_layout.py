@@ -82,6 +82,31 @@ class PageFillTests(unittest.TestCase):
             right_aligned=["nov 2022 - apr 2025"], min_clearance=10)
         self.assertEqual(problems, [])
 
+    def test_justified_bullets_below_the_date_line_are_not_collisions(self):
+        pages = [{"width": 595, "height": 842, "rows": [
+            {"x0": 42, "x1": 500, "y0": 100, "y1": 110, "parts": [
+                {"x0": 42, "x1": 200, "y0": 100, "y1": 110, "text": "engineer"},
+                {"x0": 420, "x1": 500, "y0": 100, "y1": 110, "text": "may 2026 - present"}]},
+            {"x0": 55, "x1": 558, "y0": 112, "y1": 122, "parts": [
+                {"x0": 55, "x1": 558, "y0": 112, "y1": 122, "text": "justified full width bullet"}]},
+        ]}]
+        problems = cv_layout.check_bullet_date_clearance(
+            pages, right_aligned=["may 2026 - present"], min_clearance=10)
+        self.assertEqual(problems, [])
+
+    def test_bullet_same_band_as_date_is_still_flagged(self):
+        pages = [{"width": 595, "height": 842, "rows": [
+            {"x0": 42, "x1": 500, "y0": 100, "y1": 110, "parts": [
+                {"x0": 42, "x1": 200, "y0": 100, "y1": 110, "text": "engineer"},
+                {"x0": 420, "x1": 500, "y0": 100, "y1": 110, "text": "may 2026 - present"}]},
+            {"x0": 55, "x1": 418, "y0": 102, "y1": 112, "parts": [
+                {"x0": 55, "x1": 418, "y0": 102, "y1": 112, "text": "bullet touching the date column"}]},
+        ]}]
+        problems = cv_layout.check_bullet_date_clearance(
+            pages, right_aligned=["may 2026 - present"], min_clearance=10)
+        self.assertEqual(problems[0]["code"], "layout_bullet_date_clearance")
+        self.assertEqual(problems[0]["clearance_pt"], 2.0)
+
     def test_each_role_uses_its_own_date_column(self):
         pages = [{"width": 595, "height": 842, "rows": [
             {"x0": 42, "x1": 200, "text": "professional experience", "parts": [

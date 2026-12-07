@@ -18,8 +18,10 @@ import tempfile
 from pathlib import Path
 
 if __package__:
+    from .cv_checks import CheckFailure
     from .render_cv import render_html
 else:
+    from cv_checks import CheckFailure
     from render_cv import render_html
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -85,7 +87,13 @@ def main(argv=None):
         payload = json.loads(args.fields.expanduser().read_text(encoding="utf-8"))
         fields = payload["fields"] if isinstance(payload, dict) and "fields" in payload else payload
         expected = (fields.get("NAME", "" ),) + SECTION_HEADINGS
-        report = render_fields(fields, args.output.expanduser().resolve(), expected_text=expected, no_sandbox=no_sandbox, margin_mm=args.margin_mm, max_pages=args.max_pages)
+        try:
+            report = render_fields(fields, args.output.expanduser().resolve(), expected_text=expected, no_sandbox=no_sandbox, margin_mm=args.margin_mm, max_pages=args.max_pages)
+        except CheckFailure as error:
+            # Surface the structured report (problem codes, page count) instead
+            # of collapsing every check failure into one generic message.
+            print(json.dumps(error.report, ensure_ascii=False, indent=2))
+            raise SystemExit(1)
         print(f"Rendered {args.output}: {report.get('pages')} page(s), {report.get('text_words')} words, passed={report.get('passed')}.")
         return
     fields = json.loads((ROOT / "examples/sample-cv.json").read_text(encoding="utf-8"))["fields"]

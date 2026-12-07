@@ -185,7 +185,8 @@ def check_bullet_date_clearance(pages, headings=(), right_aligned=(), min_cleara
     heading_texts = {normalized_text(h) for h in headings}
     problems = []
     for position, index in enumerate(date_rows):
-        parts = list(_right_parts(body[index], dates))
+        date_row = body[index]
+        parts = list(_right_parts(date_row, dates))
         date_x = min(part["x0"] for part in parts)
         end = (date_rows[position + 1] if position + 1 < len(date_rows) else len(body))
         for after in range(index + 1, end):
@@ -196,6 +197,13 @@ def check_bullet_date_clearance(pages, headings=(), right_aligned=(), min_cleara
                 continue
             if any(_right_parts(row, dates)):
                 continue
+            # A date only competes with rows sharing its vertical band. With a
+            # float-right date on its own line, the justified bullets below are
+            # full-width by design, not collisions. Rows without geometry keep
+            # the old behaviour so text-only fixtures remain meaningful.
+            if all(key in date_row and key in row for key in ("y0", "y1")):
+                if row["y1"] <= date_row["y0"] or row["y0"] >= date_row["y1"]:
+                    continue
             clearance = date_x - row["x1"]
             if clearance < min_clearance:
                 problems.append({
