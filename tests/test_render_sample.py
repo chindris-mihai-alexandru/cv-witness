@@ -59,6 +59,23 @@ class FillTemplateTests(unittest.TestCase):
         self.assertIn("--font: 9.3pt", out)  # non-margin tokens untouched
         self.assertNotIn("18mm", out)
 
+    def test_spacing_scale_multiplies_vertical_tokens_only(self):
+        src = (":root { --m-top: 18mm; --font: 9.3pt; --gap: 2.5px; --section: 10px; --role: 1px; }\n"
+               "  li { margin-bottom: 1px; }\n"
+               "  .certs-list li { margin-bottom: 1px; }")
+        out = rs._apply_spacing(src, 1.5)
+        self.assertIn("--gap: 3.75px", out)
+        self.assertIn("--section: 15.0px", out)
+        self.assertIn("--role: 1.5px", out)
+        self.assertIn("--m-top: 18mm", out)  # margins untouched
+        self.assertIn("--font: 9.3pt", out)  # type size untouched
+        self.assertEqual(out.count("margin-bottom: 1.5px"), 2)  # each list scaled once
+
+    def test_spacing_scale_must_be_positive(self):
+        for scale in (0, -1):
+            with self.subTest(scale=scale), self.assertRaises(ValueError):
+                rs._apply_spacing(":root { --gap: 2.5px; }", scale)
+
     def test_fields_cli_surfaces_the_check_report(self):
         report = {"passed": False, "pages": 2, "problems": [{"code": "page_limit", "actual": 2, "maximum": 1}]}
         with tempfile.TemporaryDirectory() as temporary:

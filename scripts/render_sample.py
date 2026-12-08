@@ -59,15 +59,42 @@ def _apply_margin(source, margin_mm):
     return source
 
 
-def render_fields(fields, pdf, expected_text=(), no_sandbox=False, max_pages=1, margin_mm=None):
+def _apply_spacing(source, scale):
+    """Scale the template's vertical rhythm without touching type or margins.
+
+    Multiplying the gap/section/role tokens and the list-item spacing lets a
+    short CV breathe and fill the page evenly instead of leaving a wide footer.
+    """
+    if scale <= 0:
+        raise ValueError("Spacing scale must be positive")
+    for token in ("--gap", "--section", "--role"):
+        source = re.sub(
+            rf"({token}:\s*)([\d.]+)px",
+            lambda match: f"{match.group(1)}{round(float(match.group(2)) * scale, 2)}px",
+            source,
+        )
+    for selector in (r"^\s*li", r"^\s*\.certs-list li"):
+        source = re.sub(
+            rf"(?m)^(\s*{selector} \{{ margin-bottom: )([\d.]+)px",
+            lambda match: f"{match.group(1)}{round(float(match.group(2)) * scale, 2)}px",
+            source,
+        )
+    return source
+
+
+def render_fields(fields, pdf, expected_text=(), no_sandbox=False, max_pages=1, margin_mm=None,
+                  spacing_scale=None):
     """Render any fields dict through the canonical template + checked renderer.
     This is the single house-style path: the public synthetic sample and any
     tailored CV use the same template and renderer, so their format matches.
-    margin_mm overrides the page margins (e.g. 15 for the candidate baseline)."""
+    margin_mm overrides the page margins (e.g. 15 for the candidate baseline);
+    spacing_scale stretches the vertical rhythm to fill the page."""
     template = (ROOT / "template.html").read_text(encoding="utf-8")
     filled = fill_template(template, fields)
     if margin_mm is not None:
         filled = _apply_margin(filled, margin_mm)
+    if spacing_scale is not None:
+        filled = _apply_spacing(filled, spacing_scale)
     return render_html(filled, pdf, max_pages=max_pages, expected_text=expected_text,
                        no_sandbox=no_sandbox, replace=True)
 
@@ -78,6 +105,7 @@ def main(argv=None):
     parser.add_argument("--fields", type=Path, help="Render an arbitrary fields JSON (with a 'fields' key or a bare dict) through the canonical template instead of the synthetic sample")
     parser.add_argument("--output", type=Path, help="PDF destination when --fields is given")
     parser.add_argument("--margin-mm", type=float, help="Uniform page margin in mm (candidate baseline is 15); default keeps the template margins")
+    parser.add_argument("--spacing-scale", type=float, help="Multiply vertical rhythm (gaps, section/role spacing, list items) to fill a page evenly; 1 keeps the template")
     parser.add_argument("--max-pages", type=int, default=1, help="Max pages allowed in the rendered PDF (default 1)")
     args = parser.parse_args(argv)
     no_sandbox = os.environ.get("CV_WITNESS_CI_NO_SANDBOX") == "1"
@@ -88,7 +116,7 @@ def main(argv=None):
         fields = payload["fields"] if isinstance(payload, dict) and "fields" in payload else payload
         expected = (fields.get("NAME", "" ),) + SECTION_HEADINGS
         try:
-            report = render_fields(fields, args.output.expanduser().resolve(), expected_text=expected, no_sandbox=no_sandbox, margin_mm=args.margin_mm, max_pages=args.max_pages)
+            report = render_fields(fields, args.output.expanduser().resolve(), expected_text=expected, no_sandbox=no_sandbox, margin_mm=args.margin_mm, max_pages=args.max_pages, spacing_scale=args.spacing_scale)
         except CheckFailure as error:
             # Surface the structured report (problem codes, page count) instead
             # of collapsing every check failure into one generic message.
