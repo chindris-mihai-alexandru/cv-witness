@@ -1,21 +1,20 @@
 #!/usr/bin/env python3
-"""Role-fit audit: map each posting requirement to verified evidence in foundation.md.
+"""Role-fit audit: map a posting's requirements to evidence in a master CV.
 
-Parses a job posting into structured requirements, classifies each into a
-requirement category, then matches each category against the candidate's
-verified experience (foundation.md). Emits a structured report:
-
-  matched       - evidence found for this requirement
-  partial       - related evidence found but not a direct match
-  gap           - no verified evidence for this requirement
+Segments a posting into individual requirements (bullets first, then sentences
+from requirement-style prose), classifies each into broad categories, and
+checks which requirement terms actually appear in the master document. Every
+verdict is lexical triage, not a truth verdict or an ATS score: a matched term
+means the master document mentions it, and a missing term is a question to
+verify, never a reason to add an unsupported claim.
 
 Usage:
     python3 scripts/role_fit_audit.py posting.txt foundation.md --output report.json
     python3 scripts/role_fit_audit.py posting.txt foundation.md --report
 
 Exit codes:
-    0 - audit complete (verdicts reported)
-    1 - audit completed with gaps (still reports)
+    0 - audit complete without gaps
+    1 - audit complete with gaps (still reports)
     2 - input or tool error
 """
 
@@ -27,205 +26,203 @@ import re
 import sys
 from pathlib import Path
 
-# Requirement category taxonomy. Each category maps to a set of evidence
-# keywords that, when found in foundation.md, count as supporting evidence.
+# Broad requirement categories. A requirement may belong to several at once;
+# the categories only describe, they never prove that evidence exists.
 CATEGORY_SCHEMAS = {
-    "operations": {
-        "label": "Operations",
-        "description": "Service stability, incident resolution, uptime, monitoring",
-        "keywords": [
-            r"incident", r"uptime", r"99%", r"monitor", r"stability", r"service",
-            r"resolution", r"escalation", r"on-call", r"root-cause", r"rc a",
-            r"appdynamics", r"sie portal", r"mylearning", r"saba", r"lms",
+    "software": {
+        "label": "Software Engineering",
+        "patterns": [
+            r"python", r"c\+\+", r"\bjava\b", r"kotlin", r"javascript", r"typescript",
+            r"git\b", r"ci/cd", r"continuous integration", r"api\b", r"rest\b",
+            r"micro-?service", r"object-oriented", r"compiler", r"runtime",
+            r"framework", r"linux", r"shell", r"bash", r"powershell", r"sql\b",
+            r"programming",
+            r"postgres", r"react", r"flutter", r"embedded software",
         ],
     },
-    "itsm": {
-        "label": "ITSM",
-        "description": "Ticketing, ITSM principles, change and problem management",
-        "keywords": [
-            r"itil", r"ticketing", r"jira", r"change management", r"problem",
-            r"service desk", r"service request", r"sla", r"service level",
-            r"change enablement", r"release", r"release management",
-            r"configuration", r"it asset", r"event management",
+    "ml": {
+        "label": "Machine Learning & AI",
+        "patterns": [
+            r"machine learning", r"\bml\b", r"artificial intelligence", r"\bai\b",
+            r"llm\b", r"large language model", r"deep learning", r"neural",
+            r"model", r"training", r"inference", r"pytorch", r"tensorflow",
+            r"rag\b", r"retrieval", r"agent", r"prompt", r"dataset", r"evaluation",
+            r"cuda", r"triton", r"kernel", r"quantiz",
+        ],
+    },
+    "hardware": {
+        "label": "Hardware & Architecture",
+        "patterns": [
+            r"hardware", r"digital", r"\bhdl\b", r"systemverilog", r"verilog",
+            r"vhdl", r"fpga", r"\bgpu\b", r"\bcpu\b", r"\bnpu\b", r"\bsoc\b",
+            r"silicon", r"\brtl\b", r"computer architecture", r"microarchitecture",
+            r"synthesis", r"static timing", r"place and route", r"low-power",
+            r"\bppa\b", r"semiconductor", r"\barm\b",
+        ],
+    },
+    "testing": {
+        "label": "Testing & Verification",
+        "patterns": [
+            r"test", r"verification", r"coverage", r"simulation", r"testbench",
+            r"formal", r"pytest", r"playwright", r"\bqa\b", r"regression",
+            r"debug", r"failure", r"root cause",
         ],
     },
     "data": {
         "label": "Data & Analytics",
-        "description": "Data analysis, reporting, KPIs, BI, data tooling",
-        "keywords": [
-            r"excel", r"power bi", r"sql", r"powerpoint", r"data analysis",
-            r"data analytics", r"kpi", r"reporting", r"etl", r"data workflow",
-            r"pentaho", r"php", r"pandas", r"tableau", r"dashboard",
-            r"trend", r"analytics", r"data validation",
+        "patterns": [
+            r"excel", r"power bi", r"sql\b", r"data analysis", r"data analytics",
+            r"kpi\b", r"reporting", r"etl\b", r"pentaho", r"pandas", r"tableau",
+            r"dashboard", r"analytics", r"data validation",
+        ],
+    },
+    "operations": {
+        "label": "Operations & Reliability",
+        "patterns": [
+            r"incident", r"uptime", r"99%", r"monitor", r"stability", r"service",
+            r"resolution", r"escalation", r"on-call", r"root-cause", r"appdynamics",
+            r"mylearning", r"saba", r"\blms\b",
+        ],
+    },
+    "itsm": {
+        "label": "ITSM",
+        "patterns": [
+            r"itil", r"ticketing", r"jira", r"change management", r"service desk",
+            r"service request", r"\bsla\b", r"release management", r"it asset",
+            r"event management",
         ],
     },
     "automation": {
-        "label": "Automation & AI",
-        "description": "Process automation, AI, LLM agents, CI/CD automation",
-        "keywords": [
-            r"automation", r"ai", r"llm", r"agent", r"rag", r"machine learning",
-            r"ci/cd", r"gitlab", r"azure devops", r"pipeline", r"postman",
-            r"newman", r"scripting", r"pentaho", r"python", r"adalflow",
-            r"langchain", r"chromadb", r"openrouter",
+        "label": "Automation",
+        "patterns": [
+            r"automation", r"automate", r"pipeline", r"postman", r"newman",
+            r"scripting", r"azure devops", r"gitlab", r"github actions",
         ],
     },
-    "stakeholder": {
-        "label": "Stakeholder & Communication",
-        "description": "Communication, presentation, stakeholder management",
-        "keywords": [
-            r"communication", r"stakeholder", r"presentation", r"present",
-            r"cross-functional", r"cross functional", r"technical and non-",
-            r"technical and non-technical", r"technical and business",
-            r"senior management", r"management", r"stakeholders",
+    "communication": {
+        "label": "Communication & Stakeholders",
+        "patterns": [
+            r"communication", r"stakeholder", r"presentation", r"cross-functional",
+            r"technical and non-technical", r"senior management", r"collaborat",
+            r"explain", r"written and verbal",
         ],
     },
     "governance": {
         "label": "Governance & Risk",
-        "description": "Compliance, risk assessment, ITSM governance",
-        "keywords": [
-            r"compliance", r"risk", r"risk assessment", r"safe", r"governance",
-            r"governance", r"audit", r"control", r"policy", r"regulatory",
+        "patterns": [
+            r"compliance", r"\brisk\b", r"governance", r"audit", r"regulatory",
+            r"policy",
         ],
     },
     "education": {
         "label": "Education & Certification",
-        "description": "Degree, certification, formal training",
-        "keywords": [
-            r"degree", r"master", r"bachelor", r"university", r"technical",
-            r"software engineering", r"economic informatics", r"certification",
-            r"aws", r"azure", r"cloud practitioner", r"ai practitioner",
-            r"quantic", r"cluj-napoca",
+        "patterns": [
+            r"\bdegree\b", r"master", r"bachelor", r"phd", r"university",
+            r"certification", r"certified", r"\baws\b", r"azure",
         ],
     },
     "culture": {
         "label": "Culture & Mindset",
-        "description": "Soft skills, structured mindset, ownership, proactivity",
-        "keywords": [
-            r"structured", r"analytical", r"proactive", r"ownership",
-            r"take ownership", r"manage multiple", r"priorities", r"prioritiz",
-            r"structured, analytical", r"work effectively", r"team", r"collaborat",
-            r"communication", r"presentation",
+        "patterns": [
+            r"structured", r"analytical", r"proactive", r"ownership", r"curious",
+            r"prioriti", r"work effectively", r"team", r"collaborat", r"motivat",
         ],
     },
 }
 
-# Requirement types parsed from the posting, with keyword hints for each.
-REQUIREMENT_TYPES = {
-    "roadmap": {
-        "keywords": [
-            r"stability roadmap", r"change quality", r"resilience",
-            r"operational risk", r"prevent incidents", r"reduce risk",
-        ],
-        "categories": ["operations", "governance"],
-    },
-    "monitoring": {
-        "keywords": [
-            r"monitor and analyze", r"infrastructure and service performance",
-            r"identify trends", r"risks and potential issues",
-            r"before they impact",
-        ],
-        "categories": ["operations", "data"],
-    },
-    "incident_change": {
-        "keywords": [
-            r"incident, problem and change management lifecycle",
-            r"root cause analysis", r"preventive actions", r"coordinate",
-        ],
-        "categories": ["itsm", "operations"],
-    },
-    "data_analytics": {
-        "keywords": [
-            r"data analytics", r"patterns and improvement opportunities",
-            r"kpi", r"build meaningful kpis", r"translate operational insights",
-            r"concrete actions",
-        ],
-        "categories": ["data"],
-    },
-    "ai_automation": {
-        "keywords": [
-            r"ai and automation", r"improve monitoring", r"incident resolution",
-            r"change delivery", r"service efficiency",
-        ],
-        "categories": ["automation"],
-    },
-    "continuous_improvement": {
-        "keywords": [
-            r"continuous service improvement", r"optimizing processes",
-            r"reducing manual effort", r"drive continuous",
-        ],
-        "categories": ["operations", "automation"],
-    },
-    "project_management": {
-        "keywords": [
-            r"manage improvement initiatives end-to-end", r"scope, milestones",
-            r"dependencies and stakeholders", r"successful delivery",
-        ],
-        "categories": ["stakeholder", "education"],
-    },
-    "communication": {
-        "keywords": [
-            r"communicate insights", r"service performance and improvement",
-            r"technical and non-technical", r"technical and business",
-            r"senior management",
-        ],
-        "categories": ["stakeholder"],
-    },
-    "degree_requirements": {
-        "keywords": [
-            r"degree in technology", r"experience in it operations",
-            r"service management or process improvement",
-        ],
-        "categories": ["education"],
-    },
-    "itsm_governance": {
-        "keywords": [
-            r"incident and change management", r"incident coordination",
-            r"change risk assessment", r"itsm governance",
-        ],
-        "categories": ["itsm", "governance"],
-    },
-    "data_skills": {
-        "keywords": [
-            r"data analytics skills", r"excel", r"power bi", r"sql",
-            r"build kpis", r"actionable recommendations",
-        ],
-        "categories": ["data"],
-    },
-    "itil_certification": {
-        "keywords": [
-            r"itil 4 foundation", r"motivation to obtain it",
-            r"it service management principles",
-        ],
-        "categories": ["education", "itsm"],
-    },
-    "project_coordination": {
-        "keywords": [
-            r"cross-functional projects", r"improvement initiatives",
-            r"fast-paced", r"manage multiple priorities",
-        ],
-        "categories": ["culture", "stakeholder"],
-    },
-    "communication_stakeholder": {
-        "keywords": [
-            r"strong communication", r"presentation", r"stakeholder management",
-            r"technical and business teams",
-        ],
-        "categories": ["stakeholder"],
-    },
-    "structured_analytical": {
-        "keywords": [
-            r"structured, analytical and proactive mind",
-            r"manage multiple priorities",
-        ],
-        "categories": ["culture"],
-    },
-    "advantage_skills": {
-        "keywords": [
-            r"strong advantage", r"servicenow", r"ai or automation tools",
-            r"observability/aiops", r"agile/scrum",
-        ],
-        "categories": ["automation"],
-    },
+# Headings that open a requirements block in prose postings.
+REQUIREMENT_HEADING = re.compile(
+    r"\b(requirements?|qualifications?|skills?|what you(?:'|’)ll bring|what you bring|"
+    r"we(?:'|’)re looking for|we are looking for|your (?:skills|profile|experience|toolbox)|"
+    r"who you are|about you|must[- ]haves?|nice to have|desired|preferred|"
+    r"experience and skills|minimum qualifications)\b",
+    re.IGNORECASE,
+)
+# Headings that end a requirements block.
+STOP_HEADING = re.compile(
+    r"\b(benefits?|about (?:us|the (?:role|team|company))|life at|perks|compensation|"
+    r"salary|how to apply|application process|hiring process|equal opportunit|privacy|"
+    r"locations?|our stories|rewards|what we offer|why (?:join|arm))\b",
+    re.IGNORECASE,
+)
+BOILERPLATE = re.compile(
+    r"(apply now|cookie|privacy policy|terms of use|equal opportunit|sign in|log in|"
+    r"share this job|back to|follow us|©|all rights reserved|job alerts|"
+    r"talent community|saved jobs|view all jobs|already applied)",
+    re.IGNORECASE,
+)
+BULLET = re.compile(r"^\s*(?:[-*•–]|\d+[.)])\s+(.+)$")
+LOCATION_LIKE = re.compile(r"^[A-Z][\w .'-]+, [A-Z][\w .'-]+\.?$")
+SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9])")
+# A prose line with these words is a requirement even without a heading.
+REQUIREMENT_CUE = re.compile(
+    r"\b(you|your|degree|experience|knowledge|skills?|ability|proficien|familiar|"
+    r"understanding|qualities|must|required|looking for|hold|enjoys?|curious|"
+    r"interested|programming|responsibilities)\b",
+    re.IGNORECASE,
+)
+# Marketing and process prose that mentions "you" but is not a requirement.
+SKIP_SENTENCE = re.compile(
+    r"(we offer|you(?:'|’)ll receive|salary|relocation|visa|sponsorship|perks|benefits|"
+    r"join us|apply|10x mindset|equal opportunit|privacy|global graduate conference|"
+    r"wellbeing|health|working at arm|rewards package|cookie)",
+    re.IGNORECASE,
+)
+# Low-signal words that should not decide a verdict on their own.
+GENERIC_TOKENS = {
+    "write", "writing", "analysis", "analyze", "analyse", "automation", "tooling",
+    "tools", "pipeline", "pipelines", "code", "coding", "reliable", "clear",
+    "complex", "behaviour", "behavior", "investigate", "investigation", "problem",
+    "problems", "solution", "solutions", "ideas", "findings", "colleagues",
+    "environment", "fast", "paced", "dynamic", "collaborate", "collaboration",
+    "innovative", "interested", "passion", "passionate", "motivated", "motivation",
+    "opportunity", "opportunities", "learn", "learning", "new", "technologies",
+    "technology", "methodologies", "methodology", "principles", "concepts",
+    "fundamentals", "systems", "system",
+}
+NEGATION = re.compile(r"\b(no|not|never|without|none|lack|lacking|missing)\b")
+
+MIN_BULLET_CHARS = 8
+MIN_PROSE_CHARS = 20
+MAX_REQUIREMENT_CHARS = 320
+MAX_REQUIREMENTS = 60
+
+STOPWORDS = {
+    "and", "the", "for", "with", "that", "this", "from", "your", "you", "our", "are",
+    "will", "have", "has", "had", "can", "able", "ability", "experience", "knowledge",
+    "understanding", "skills", "skill", "strong", "good", "excellent", "great", "well",
+    "work", "working", "works", "develop", "developing", "development", "build",
+    "building", "design", "designing", "using", "use", "used", "field", "related",
+    "degree", "master", "bachelor", "phd", "university", "programme", "program", "start",
+    "date", "applicants", "individuals", "looking", "team", "teams", "role", "plus",
+    "advantage", "qualities", "help", "application", "stand", "out", "hold", "on",
+    "track", "by", "the", "a", "an", "or", "of", "in", "to", "is", "be", "as", "at",
+    "it", "its", "their", "they", "we", "who", "what", "how", "where", "when", "which",
+    "not", "no", "do", "does", "enjoy", "eager", "comfortable", "fast-paced", "dynamic",
+}
+TECH_SHORT = {
+    "ai", "ml", "c", "c++", "c#", "go", "r", "ci", "cd", "ui", "ux", "os", "db",
+    "sql", "aws", "gpu", "cpu", "npu", "hdl", "rtl", "fpga", "soc", "api", "llm",
+    "rag", "arm", "qa", "kpi", "etl", "lms", "sla",
+}
+# A term counts as evidence when the master document says the same thing in
+# another spelling. Absence of a synonym never proves absence of the skill.
+SYNONYMS = {
+    "ml": ("machine learning",),
+    "ai": ("artificial intelligence",),
+    "llm": ("large language model",),
+    "ci/cd": ("continuous integration", "gitlab", "github actions", "azure devops"),
+    "postgres": ("postgresql",),
+    "postgresql": ("postgres",),
+    "degree": ("m.s.", "b.a.", "master", "bachelor", "university"),
+    "master": ("m.s.",),
+    "oop": ("object-oriented", "object oriented"),
+    "microservice": ("microservices", "micro-service"),
+    "rest": ("rest",),
+    "powershell": ("powershell",),
+    "gitlab": ("gitlab",),
+    "pytorch": ("pytorch", "torch"),
+    "sklearn": ("scikit-learn",),
 }
 
 
@@ -236,190 +233,220 @@ def read_text(path: str) -> str:
     return p.read_text(encoding="utf-8", errors="replace")
 
 
+def normalize(text: str) -> str:
+    return " ".join(text.casefold().split())
+
+
+def split_sentences(text: str) -> list[str]:
+    return [part.strip() for part in SENTENCE_SPLIT.split(text) if part.strip()]
+
+
+def usable_requirement(text: str, minimum: int) -> bool:
+    if not minimum <= len(text) <= MAX_REQUIREMENT_CHARS:
+        return False
+    if BOILERPLATE.search(text):
+        return False
+    if text.lower().startswith(("http", "www")):
+        return False
+    if len(text) <= 45 and LOCATION_LIKE.match(text):
+        return False
+    return bool(re.search(r"[A-Za-z]", text))
+
+
 def extract_requirement_blocks(posting: str) -> list[dict]:
-    """Split the posting's 'What you do' and 'What you bring' sections into
-    individual requirements (one bullet-like sentence per requirement)."""
-    blocks = []
-    # Split into sections (blank-line separated)
-    sections = re.split(r"\n\s*\n", posting)
-    current_section = None
-    in_target = False
-    for section in sections:
-        section = section.strip()
-        if not section:
+    """Split a posting into individual requirements.
+
+    Every bullet outside boilerplate is kept; prose is kept only inside a
+    requirement-style section. The whole posting is never returned as one
+    requirement: a posting with no recognisable requirements yields [].
+    """
+    blocks: list[dict] = []
+    seen: set[str] = set()
+    in_requirements = False
+
+    def add(text: str, section: str, minimum: int) -> None:
+        text = " ".join(text.split())
+        key = normalize(text)
+        if key in seen or not usable_requirement(text, minimum):
+            return
+        seen.add(key)
+        blocks.append({"text": text, "section": section})
+
+    for raw in posting.splitlines():
+        line = raw.strip()
+        if not line:
             continue
-        section_match = re.match(
-            r"^(What you do|What you bring|About Allianz Technology|To Recruitment Agencies).*$",
-            section,
-            re.IGNORECASE,
-        )
-        if section_match:
-            current_section = section
-            in_target = section_match.group(1) in ("What you do", "What you bring")
+        if len(line) <= 90 and not line.endswith("."):
+            if REQUIREMENT_HEADING.search(line):
+                in_requirements = True
+                continue
+            if STOP_HEADING.search(line):
+                in_requirements = False
+                continue
+        bullet = BULLET.match(line)
+        if bullet:
+            add(bullet.group(1), "bullets", MIN_BULLET_CHARS)
             continue
-        # Only extract bullets from What you do / What you bring
-        if in_target:
-            # Within a target section, split on newlines to handle bullet lists
-            # that are single-spaced (bullets separated by \n only, not blank lines).
-            # Skip header-like and footer lines.
-            for bullet in section.split("\n"):
-                bullet = bullet.strip()
-                if not bullet:
-                    continue
-                if re.match(r"^[A-Z][A-Z\s/&()-]{3,}$", bullet):
-                    continue
-                if re.match(r"^[A-Z][a-z]+ \d+.*", bullet):
-                    continue
-                if bullet.startswith(("Find us", "To Recruitment", "Share the", "Sign up", "I agree", "Privacy",
-                                     "We Recommend", "Jobs in", "Full-Time", "Allianz logo", "Let's care",
-                                     "Open Jobs", "Allianz Colleagues", "FAQ", "Allianz.com", "Inside Allianz",
-                                     "Explore Allianz", "Who We Are", "Life at Allianz", "Your Benefits",
-                                     "Find Your Place", "Allianz in the US", "Your Journey", "Job Fields",
-                                     "Application Tips", "Legal", "Credits", "Privacy Notice", "Terms of Use",
-                                     "Accessibility", "© Allianz")):
-                    continue
-                if bullet.startswith(("http", "www", "LinkedIn", "Hugging")):
-                    continue
-                blocks.append({"text": bullet, "section": current_section, "type": None, "categories": []})
-    return blocks
+        if in_requirements or (
+            REQUIREMENT_CUE.search(line)
+            and not SKIP_SENTENCE.search(line)
+            and not line.endswith(":")
+        ):
+            for sentence in split_sentences(line):
+                add(sentence, "prose", MIN_PROSE_CHARS)
+        if len(blocks) >= MAX_REQUIREMENTS:
+            break
+    return blocks[:MAX_REQUIREMENTS]
 
 
-def classify_requirement(block: dict) -> list[str]:
-    """Classify a requirement block into one or more category keys."""
-    text = block["text"].lower()
-    categories = set()
-    for key, schema in REQUIREMENT_TYPES.items():
-        for pattern in schema["keywords"]:
-            if re.search(pattern, text):
-                categories.add(key)
-                break
-    if not categories:
-        # Default to operations for anything IT-operations related
-        categories.add("operations")
-    return sorted(categories)
+def classify_requirement(text: str) -> list[str]:
+    lowered = text.casefold()
+    categories = [
+        key for key, schema in CATEGORY_SCHEMAS.items()
+        if any(re.search(pattern, lowered) for pattern in schema["patterns"])
+    ]
+    return categories or ["general"]
 
 
-def find_evidence(foundation_path: str, categories: list[str]) -> dict:
-    """Search foundation.md for evidence matching the given categories."""
-    foundation_text = read_text(foundation_path).lower()
-    found = {}
-    for cat in categories:
-        schema = CATEGORY_SCHEMAS.get(cat)
-        if not schema:
+def tokens(text: str) -> list[str]:
+    found = re.findall(r"[a-z0-9][a-z0-9+#./-]*", text.casefold())
+    result = []
+    for token in found:
+        token = token.strip(".-/")
+        if token in STOPWORDS:
             continue
-        evidence = []
-        for keyword in schema["keywords"]:
-            if re.search(keyword, foundation_text):
-                evidence.append(keyword)
-        found[cat] = {
-            "label": schema["label"],
-            "evidence_found": evidence,
-            "count": len(evidence),
-        }
-    return found
+        if len(token) < 3 and token not in TECH_SHORT:
+            continue
+        if token not in result:
+            result.append(token)
+    return result
 
 
-def classify_requirement_type(block: dict) -> str:
-    """Classify a requirement block into a requirement type key."""
-    text = block["text"].lower()
-    for key, schema in REQUIREMENT_TYPES.items():
-        for pattern in schema["keywords"]:
-            if re.search(pattern, text):
-                return key
-    return "other"
+def occurrences(term: str, text: str):
+    """Non-negated occurrences of a term as whole words."""
+    pattern = re.compile(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])")
+    for match in pattern.finditer(text):
+        window = text[max(0, match.start() - 50):match.start()]
+        if not NEGATION.search(window):
+            yield match
+
+
+def has_evidence(token: str, foundation_text: str, foundation_tokens: set[str]) -> bool:
+    if token in foundation_tokens and any(occurrences(token, foundation_text)):
+        return True
+    for phrase in SYNONYMS.get(token, ()):
+        if any(occurrences(phrase, foundation_text)):
+            return True
+    return False
+
+
+def count_evidence(pattern: str, text: str) -> int:
+    """Category evidence that ignores negated mentions such as 'no hardware'."""
+    count = 0
+    for match in re.finditer(pattern, text):
+        window = text[max(0, match.start() - 50):match.start()]
+        if not NEGATION.search(window):
+            count += 1
+    return count
 
 
 def audit(posting_path: str, foundation_path: str) -> dict:
     posting = read_text(posting_path)
+    foundation_text = normalize(read_text(foundation_path))
+    foundation_tokens = set(tokens(foundation_text))
     blocks = extract_requirement_blocks(posting)
-    if not blocks:
-        # Fallback: treat the whole posting as one block
-        blocks = [{"text": posting, "section": "unknown"}]
 
     report = {
         "posting": Path(posting_path).name,
         "foundation": Path(foundation_path).name,
         "requirement_count": len(blocks),
         "requirements": [],
-        "summary": {
-            "total": len(blocks),
-            "matched": 0,
-            "partial": 0,
-            "gap": 0,
-        },
+        "summary": {"total": len(blocks), "matched": 0, "partial": 0, "gap": 0},
+        "note": (
+            "Lexical triage only: a matched term means the master document mentions it, "
+            "not that the requirement is fully satisfied. Review every partial and gap."
+        ),
     }
-
-    for i, block in enumerate(blocks):
-        req_type = classify_requirement_type(block)
-        block["type"] = req_type
-        categories = classify_requirement(block)
-        block["categories"] = categories
-
-        # Find evidence for each category
-        evidence = find_evidence(foundation_path, categories)
-
-        # Determine verdict
-        total_cats = len(categories)
-        cats_with_evidence = sum(
-            1 for cat, info in evidence.items()
-            if info["count"] > 0 and cat in categories
+    if not blocks:
+        report["warning"] = (
+            "No requirements recognised. The posting may be image-only, a fragment, "
+            "or phrased without bullets/requirement headings."
         )
-        if total_cats == 0:
-            verdict = "gap"
-        elif cats_with_evidence == total_cats:
-            verdict = "matched"
-        else:
-            verdict = "partial"
+        return report
+    if len(blocks) < 3:
+        report["warning"] = (
+            f"Only {len(blocks)} requirement(s) recognised; check that the posting text "
+            "is complete before trusting the summary."
+        )
 
-        # Build the requirement record
-        requirement = {
-            "id": i + 1,
+    for index, block in enumerate(blocks, start=1):
+        categories = classify_requirement(block["text"])
+        requirement_tokens = tokens(block["text"])
+        matched = [
+            token for token in requirement_tokens
+            if has_evidence(token, foundation_text, foundation_tokens)
+        ]
+        missing = [token for token in requirement_tokens if token not in matched]
+        category_evidence = {
+            key: sum(
+                count_evidence(pattern, foundation_text)
+                for pattern in CATEGORY_SCHEMAS[key]["patterns"]
+            )
+            for key in categories if key in CATEGORY_SCHEMAS
+        }
+        key_tokens = [token for token in requirement_tokens if token not in GENERIC_TOKENS]
+        scored = key_tokens or requirement_tokens
+        matched_key = [token for token in matched if token in scored]
+        coverage = len(matched_key) / len(scored) if scored else 0.0
+        if scored:
+            if matched_key and coverage >= 0.5:
+                verdict = "matched"
+            elif matched_key:
+                verdict = "partial"
+            else:
+                verdict = "gap"
+        else:
+            # Only generic or soft wording: category evidence is the fallback.
+            verdict = "matched" if any(category_evidence.values()) else "gap"
+
+        report["requirements"].append({
+            "id": index,
             "text": block["text"],
             "section": block["section"],
-            "type": req_type,
             "categories": categories,
             "verdict": verdict,
-            "evidence": {
-                cat: info for cat, info in evidence.items() if info["count"] > 0
+            "matched_terms": matched,
+            "missing_terms": missing,
+            "coverage": round(coverage, 2),
+            "category_evidence": {
+                key: count for key, count in category_evidence.items() if count
             },
-        }
-        report["requirements"].append(requirement)
-
-        # Update summary
-        if verdict == "matched":
-            report["summary"]["matched"] += 1
-        elif verdict == "partial":
-            report["summary"]["partial"] += 1
-        else:
-            report["summary"]["gap"] += 1
-
+        })
+        report["summary"][verdict] += 1
     return report
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(
-        description="Audit a job posting's requirements against verified CV evidence."
+    parser = argparse.ArgumentParser(
+        description="Audit a job posting's requirements against a master CV."
     )
-    ap.add_argument("posting", help="Path to the posting text file (.txt)")
-    ap.add_argument("foundation", help="Path to foundation.md (the verified master resume)")
-    ap.add_argument("--output", help="Path to write the JSON report")
-    ap.add_argument(
-        "--report",
-        action="store_true",
-        help="Print a human-readable summary to stdout",
-    )
-    args = ap.parse_args()
+    parser.add_argument("posting", help="Path to the posting text file")
+    parser.add_argument("foundation", help="Path to the master CV (foundation.md)")
+    parser.add_argument("--output", help="Path to write the JSON report")
+    parser.add_argument("--report", action="store_true", help="Print a readable summary")
+    args = parser.parse_args()
 
     try:
         report = audit(args.posting, args.foundation)
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - CLI boundary reports any input failure
         print(f"role-fit-audit: {error}", file=sys.stderr)
         return 2
 
     if args.output:
         try:
-            with open(args.output, "w", encoding="utf-8") as f:
-                json.dump(report, f, ensure_ascii=False, indent=2)
+            Path(args.output).write_text(
+                json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
         except OSError as error:
             print(f"role-fit-audit: cannot write {args.output}: {error}", file=sys.stderr)
             return 2
@@ -431,21 +458,25 @@ def main() -> int:
         print(f"  matched:   {summary['matched']}")
         print(f"  partial:   {summary['partial']}")
         print(f"  gap:       {summary['gap']}")
+        if report.get("warning"):
+            print(f"  warning:   {report['warning']}")
         print()
-        for req in report["requirements"]:
-            print(f"[{req['id']}] ({req['verdict']}) [{', '.join(req['categories'])}]")
-            print(f"    {req['text'][:100]}")
-            if req["evidence"]:
-                cats = ", ".join(
-                    f"{cat}: {info['count']}e"
-                    for cat, info in req["evidence"].items()
-                )
-                print(f"    evidence: {cats}")
+        for requirement in report["requirements"]:
+            print(f"[{requirement['id']}] ({requirement['verdict']}) "
+                  f"[{', '.join(requirement['categories'])}]")
+            print(f"    {requirement['text'][:140]}")
+            if requirement["matched_terms"]:
+                print(f"    matched: {', '.join(requirement['matched_terms'][:8])}")
+            if requirement["missing_terms"]:
+                print(f"    missing: {', '.join(requirement['missing_terms'][:8])}")
         print()
+        print("Note: " + report["note"])
         print("Verdict: ", end="")
-        if summary["matched"] == summary["total"]:
+        if summary["total"] == 0:
+            print("NO REQUIREMENTS RECOGNISED")
+        elif summary["matched"] == summary["total"]:
             print("PASS")
-        elif summary["gap"] > 0:
+        elif summary["gap"]:
             print("REVIEW REQUIRED")
         else:
             print("PARTIAL")
