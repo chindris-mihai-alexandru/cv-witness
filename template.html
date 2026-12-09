@@ -10,7 +10,7 @@
      Spacing uses CSS variables for easy adjustment. */
   :root { --m-top: 18mm; --m-side: 13mm; --m-bottom: 14mm;
           --font: 9.3pt; --lh: 1.2; --small: 8.8pt; --gap: 4px;
-          --section: 12px; --role: 2.5px; }
+          --section: 12px; --role: 2.5px; --date-col: 17%; }
   @page { size: A4; margin: var(--m-top) var(--m-side) var(--m-bottom); }
   * { box-sizing: border-box; }
   body {
@@ -48,6 +48,8 @@
   .role-line { margin: var(--role) 0 var(--role); clear: both; display: flow-root; }
   .role-line .title { font-weight: 600; }
   .role-sub { margin-left: 0; }
+  /* Reserve the right-hand date column so bullets never run under it. */
+  .role-sub ul, .project ul { padding-right: var(--date-col); }
   .proj-name { font-weight: 600; }
   .proj-line { margin: var(--role) 0 var(--role); clear: both; display: flow-root; }
   .proj-line .dates { float: right; font-size: 9pt; color: #333; }
@@ -80,7 +82,7 @@
     <span><a href="tel:{{PHONE_DIGITS}}"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#3f3f46" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg> {{PHONE}}</a></span> ·
     <span><a href="{{LINKEDIN_URL}}" title="LinkedIn" aria-label="LinkedIn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#3f3f46" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg><span class="sr-only">LinkedIn</span></a></span> ·
     <span><a href="{{GITHUB_URL}}" title="GitHub" aria-label="GitHub"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#3f3f46" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg><span class="sr-only">GitHub</span></a></span> ·
-    <span><a href="{{HUGGINGFACE_URL}}" title="Hugging Face" aria-label="Hugging Face"><svg class="icon" viewBox="0 0 95 88" aria-hidden="true" focusable="false"><path fill="currentColor" d="M47.21 76.5a34.75 34.75 0 1 0 0-69.5 34.75 34.75 0 0 0 0 69.5Z"/><path fill="currentColor" d="M58.5 32.3c1.28.44 1.78 3.06 3.07 2.38a5 5 0 1 0-6.76-2.07c.61 1.15 2.55-.72 3.7-.32ZM34.95 32.3c-1.28.44-1.79 3.06-3.07 2.38a5 5 0 1 1 6.76-2.07c-.61 1.15-2.56-.72-3.7-.32Z"/><path fill="currentColor" fill-rule="evenodd" d="M39.43 54a8.7 8.7 0 0 1 5.3-4.49c.4-.12.81.57 1.24 1.28.4.68.82 1.37 1.24 1.37.45 0 .9-.68 1.33-1.35.45-.7.89-1.38 1.32-1.25a8.61 8.61 0 0 1 5 4.17c3.73-2.94 5.1-7.74 5.1-10.7 0-2.34-1.57-1.6-4.09-.36l-.14.07c-2.31 1.15-5.39 2.67-8.77 2.67s-6.45-1.52-8.77-2.67c-2.6-1.29-4.23-2.1-4.23.29 0 3.05 1.46 8.06 5.47 10.97Z" clip-rule="evenodd"/></svg><span class="sr-only">Hugging Face</span></a></span> ·
+    <span><a href="{{HUGGINGFACE_URL}}" title="Hugging Face" aria-label="Hugging Face"><span class="hf-mark" aria-hidden="true">HF</span><span class="sr-only">Hugging Face</span></a></span> ·
     <span><a href="{{SITE_URL}}"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#3f3f46" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> {{SITE}}</a></span>
   </div>
 </header>
