@@ -188,6 +188,16 @@ def check_bullet_date_clearance(pages, headings=(), right_aligned=(), min_cleara
         date_row = body[index]
         parts = list(_right_parts(date_row, dates))
         date_x = min(part["x0"] for part in parts)
+        # The date shares its own line with the title/meta: check that text too.
+        left_parts = [part for part in date_row.get("parts", []) if part not in parts]
+        if left_parts:
+            clearance = date_x - max(part["x1"] for part in left_parts)
+            if clearance < min_clearance:
+                problems.append({
+                    "code": "layout_bullet_date_clearance",
+                    "clearance_pt": round(clearance, 2),
+                    "minimum_pt": min_clearance,
+                })
         end = (date_rows[position + 1] if position + 1 < len(date_rows) else len(body))
         for after in range(index + 1, end):
             row = body[after]

@@ -82,6 +82,17 @@ class PageFillTests(unittest.TestCase):
             right_aligned=["nov 2022 - apr 2025"], min_clearance=10)
         self.assertEqual(problems, [])
 
+    def test_date_row_left_text_running_into_date_is_flagged(self):
+        pages = [{"width": 595, "height": 842, "rows": [
+            {"x0": 42, "x1": 500, "y0": 100, "y1": 110, "parts": [
+                {"x0": 42, "x1": 430, "y0": 100, "y1": 110, "text": "project - long meta"},
+                {"x0": 420, "x1": 500, "y0": 100, "y1": 110, "text": "may 2026 - present"}]},
+        ]}]
+        problems = cv_layout.check_bullet_date_clearance(
+            pages, right_aligned=["may 2026 - present"], min_clearance=10)
+        self.assertEqual(problems[0]["code"], "layout_bullet_date_clearance")
+        self.assertEqual(problems[0]["clearance_pt"], -10.0)
+
     def test_justified_bullets_below_the_date_line_are_not_collisions(self):
         pages = [{"width": 595, "height": 842, "rows": [
             {"x0": 42, "x1": 500, "y0": 100, "y1": 110, "parts": [
