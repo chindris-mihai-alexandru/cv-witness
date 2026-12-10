@@ -71,6 +71,24 @@ class FillTemplateTests(unittest.TestCase):
         self.assertIn("--font: 9.3pt", out)  # type size untouched
         self.assertEqual(out.count("margin-bottom: 1.5px"), 2)  # each list scaled once
 
+    def test_choose_spacing_scale_prefers_the_most_balanced_one_page(self):
+        candidates = [
+            {"scale": 1.2, "pages": 2},
+            {"scale": 1.0, "pages": 1, "top_pt": 40, "bottom_pt": 60},
+            {"scale": 1.1, "pages": 1, "top_pt": 40, "bottom_pt": 42},
+        ]
+        self.assertEqual(rs.choose_spacing_scale(candidates), 1.1)
+
+    def test_choose_spacing_scale_tie_prefers_larger_scale(self):
+        candidates = [
+            {"scale": 1.0, "pages": 1, "top_pt": 40, "bottom_pt": 45},
+            {"scale": 1.1, "pages": 1, "top_pt": 40, "bottom_pt": 45},
+        ]
+        self.assertEqual(rs.choose_spacing_scale(candidates), 1.1)
+
+    def test_choose_spacing_scale_is_none_when_everything_overflows(self):
+        self.assertIsNone(rs.choose_spacing_scale([{"scale": 1.0, "pages": 2}]))
+
     def test_spacing_scale_must_be_positive(self):
         for scale in (0, -1):
             with self.subTest(scale=scale), self.assertRaises(ValueError):

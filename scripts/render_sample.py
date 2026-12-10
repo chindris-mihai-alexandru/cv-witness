@@ -19,12 +19,15 @@ from pathlib import Path
 
 if __package__:
     from .cv_checks import CheckFailure
+    from .cv_layout import page_fill_metrics, parse_pages
     from .render_cv import render_html
 else:
     from cv_checks import CheckFailure
+    from cv_layout import page_fill_metrics, parse_pages
     from render_cv import render_html
 
 ROOT = Path(__file__).resolve().parents[1]
+SPACING_LADDER = (0.85, 0.9, 0.95, 1.0, 1.05, 1.1, 1.15, 1.2)
 
 
 def run(*args):
@@ -82,6 +85,38 @@ def _apply_spacing(source, scale):
     return source
 
 
+def choose_spacing_scale(candidates):
+    """Pick the most balanced one-page spacing scale.
+
+    candidates: dicts with scale, pages, top_pt and bottom_pt. Only one-page
+    renders qualify; the smallest |bottom-top| wins, and a tie prefers the
+    larger scale because it gives the CV more breathing room.
+    """
+    fitting = [item for item in candidates if item.get("pages") == 1]
+    if not fitting:
+        return None
+    best = min(fitting, key=lambda item: (abs(item["bottom_pt"] - item["top_pt"]), -item["scale"]))
+    return best["scale"]
+
+
+def _space_candidate(fields, pdf, expected_text, margin_mm, scale, no_sandbox, max_pages):
+    """Render one spacing candidate and measure its page fill."""
+    try:
+        render_fields(fields, pdf, expected_text=expected_text, no_sandbox=no_sandbox,
+                      margin_mm=margin_mm, max_pages=max_pages, spacing_scale=scale)
+    except CheckFailure as error:
+        return {"scale": scale, "pages": error.report.get("pages", max_pages + 1),
+                "top_pt": None, "bottom_pt": None}
+    bbox = subprocess.run(["pdftotext", "-bbox-layout", str(pdf), "-"],
+                          capture_output=True, text=True)
+    if bbox.returncode != 0 or not bbox.stdout:
+        return {"scale": scale, "pages": 0, "top_pt": None, "bottom_pt": None}
+    metrics = page_fill_metrics(parse_pages(bbox.stdout))
+    first = metrics[0] if metrics else {}
+    return {"scale": scale, "pages": 1,
+            "top_pt": first.get("top_pt"), "bottom_pt": first.get("bottom_pt")}
+
+
 def render_fields(fields, pdf, expected_text=(), no_sandbox=False, max_pages=1, margin_mm=None,
                   spacing_scale=None):
     """Render any fields dict through the canonical template + checked renderer.
@@ -106,6 +141,7 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, help="PDF destination when --fields is given")
     parser.add_argument("--margin-mm", type=float, help="Uniform page margin in mm (candidate baseline is 15); default keeps the template margins")
     parser.add_argument("--spacing-scale", type=float, help="Multiply vertical rhythm (gaps, section/role spacing, list items) to fill a page evenly; 1 keeps the template")
+    parser.add_argument("--fill-page", action="store_true", help="Try a ladder of spacing scales and keep the most balanced one-page render (ignored with --spacing-scale)")
     parser.add_argument("--max-pages", type=int, default=1, help="Max pages allowed in the rendered PDF (default 1)")
     args = parser.parse_args(argv)
     no_sandbox = os.environ.get("CV_WITNESS_CI_NO_SANDBOX") == "1"
@@ -115,6 +151,20 @@ def main(argv=None):
         payload = json.loads(args.fields.expanduser().read_text(encoding="utf-8"))
         fields = payload["fields"] if isinstance(payload, dict) and "fields" in payload else payload
         expected = (fields.get("NAME", "" ),) + SECTION_HEADINGS
+        if args.fill_page and args.spacing_scale is None:
+            with tempfile.TemporaryDirectory(prefix="cv-witness-fill-") as temporary:
+                directory = Path(temporary).resolve()
+                candidates = [
+                    _space_candidate(fields, directory / f"{scale}.pdf", expected,
+                                     args.margin_mm, scale, no_sandbox, args.max_pages)
+                    for scale in SPACING_LADDER
+                ]
+            chosen = choose_spacing_scale(candidates)
+            if chosen is None:
+                print(json.dumps({"candidates": candidates}, ensure_ascii=False, indent=2))
+                raise SystemExit("fill-page: no spacing scale kept the CV within the page limit")
+            print(f"fill-page: chose spacing scale {chosen}")
+            args.spacing_scale = chosen
         try:
             report = render_fields(fields, args.output.expanduser().resolve(), expected_text=expected, no_sandbox=no_sandbox, margin_mm=args.margin_mm, max_pages=args.max_pages, spacing_scale=args.spacing_scale)
         except CheckFailure as error:

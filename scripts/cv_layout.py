@@ -137,6 +137,28 @@ def right_aligned_dates(pages, headings=()):
     return found
 
 
+def page_fill_metrics(pages):
+    """Per-page top and bottom whitespace around the text block.
+
+    This is the measurement behind check_page_fill, shared with callers that
+    tune spacing. Codes and point measurements only: no CV text is echoed.
+    """
+    metrics = []
+    for index, page in enumerate(pages, 1):
+        rows = page.get("rows") or []
+        if not rows:
+            continue
+        top = min(row["y0"] for row in rows)
+        bottom = page["height"] - max(row["y1"] for row in rows)
+        metrics.append({
+            "page": index,
+            "top_pt": round(top, 2),
+            "bottom_pt": round(bottom, 2),
+            "excess_pt": round(bottom - top, 2),
+        })
+    return metrics
+
+
 def check_page_fill(pages, tolerance=PAGE_FILL_TOLERANCE_PT):
     """Flag a page whose bottom whitespace greatly exceeds its top whitespace.
 
@@ -145,20 +167,14 @@ def check_page_fill(pages, tolerance=PAGE_FILL_TOLERANCE_PT):
     CSS margin values. Codes and point measurements only: no CV text is echoed.
     """
     problems = []
-    for index, page in enumerate(pages, 1):
-        rows = page.get("rows") or []
-        if not rows:
-            continue
-        top = min(row["y0"] for row in rows)
-        bottom = page["height"] - max(row["y1"] for row in rows)
-        excess = bottom - top
-        if excess > tolerance:
+    for metric in page_fill_metrics(pages):
+        if metric["excess_pt"] > tolerance:
             problems.append({
                 "code": "layout_bottom_whitespace",
-                "page": index,
-                "top_pt": round(top, 2),
-                "bottom_pt": round(bottom, 2),
-                "excess_pt": round(excess, 2),
+                "page": metric["page"],
+                "top_pt": metric["top_pt"],
+                "bottom_pt": metric["bottom_pt"],
+                "excess_pt": metric["excess_pt"],
                 "allowed_pt": tolerance,
             })
     return problems

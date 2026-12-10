@@ -191,7 +191,7 @@ The template placeholder contract is enforced by CI: `test_existing_synthetic_te
 
 The user prefers equal page margins (15mm all sides, not the template's default 18/13/14mm). When filling template.html, override the `:root` `--m-top`, `--m-side`, `--m-bottom` variables (or the `@page` margin) to `15mm`.
 
-When the content fits on one page but leaves a wide footer, `render_sample.py --spacing-scale` stretches the vertical rhythm (gaps, section/role spacing, list items) without changing type size or margins. Tune it until the bottom whitespace matches the top (typically about 1.1-1.2 for a full CV), and never use it to squeeze content onto an extra page.
+When the content fits on one page but leaves a wide footer, `render_sample.py --spacing-scale` stretches the vertical rhythm (gaps, section/role spacing, list items) without changing type size or margins. Tune it until the bottom whitespace matches the top (typically about 1.1-1.2 for a full CV), and never use it to squeeze content onto an extra page. `--fill-page` tries a small ladder of scales and keeps the most balanced one-page render, avoiding the manual render-measure-adjust loop when content length is close to the limit.
 
 When content overflows to 2 pages, trim bullets (3 → 2 for older roles) rather than reducing font size. Target 1 page unless the user explicitly approves 2.
 

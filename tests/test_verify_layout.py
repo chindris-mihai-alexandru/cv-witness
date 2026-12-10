@@ -18,6 +18,15 @@ cv_layout = importlib.import_module("cv_layout")
 
 
 class PageFillTests(unittest.TestCase):
+    def test_page_fill_metrics_reports_top_bottom_and_excess(self):
+        pages = [{"width": 595, "height": 842, "rows": [
+            {"y0": 42.0, "y1": 50.0, "text": "a"},
+            {"y0": 790.0, "y1": 799.5, "text": "b"},
+        ]}]
+        self.assertEqual(cv_layout.page_fill_metrics(pages), [
+            {"page": 1, "top_pt": 42.0, "bottom_pt": 42.5, "excess_pt": 0.5},
+        ])
+
     def test_underfilled_page_is_flagged(self):
         pages = [{"width": 595, "height": 842, "rows": [
             {"y0": 42.0, "y1": 50.0, "text": "a"},
