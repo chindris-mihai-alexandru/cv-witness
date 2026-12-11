@@ -34,9 +34,29 @@ jobs:
       - name: Install missing PDF tools on Linux
         if: runner.os == 'Linux'
         run: |
-          if ! command -v pdfinfo >/dev/null || ! command -v pdftotext >/dev/null || ! command -v pdftoppm >/dev/null; then
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq poppler-utils
+          pdf_tools="pdfinfo pdftotext pdftoppm"
+          missing_tools() {
+            for tool in $pdf_tools; do
+              command -v "$tool" >/dev/null || printf '%s\n' "$tool"
+            done
+          }
+          if [ -z "$(missing_tools)" ]; then
+            exit 0
+          fi
+          # No -qq here: a failed mirror must be visible in the log.
+          sudo apt-get update
+          for attempt in 1 2 3; do
+            if sudo apt-get install -y poppler-utils; then
+              break
+            fi
+            echo "::warning::poppler-utils install failed (attempt $attempt/3); refreshing indexes"
+            sleep 10
+            sudo apt-get update
+          done
+          missing="$(missing_tools | tr '\n' ' ')"
+          if [ -n "$missing" ]; then
+            echo "::error::Still missing PDF tools after installing poppler-utils: $missing" >&2
+            exit 1
           fi
       - name: Install missing PDF tools on macOS
         if: runner.os == 'macOS'
