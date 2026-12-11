@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - name: Stage only site files (keeps the repo's plugin symlink out of the artifact)
+      - name: Stage only site files so repository-only paths stay out of the artifact
         run: |
           mkdir -p site
           cp index.html site/

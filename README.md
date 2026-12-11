@@ -126,7 +126,7 @@ To preserve an approved CV's exact look, render tailored fields through the cano
 python3 scripts/render_sample.py --fields fields.json --output CV.pdf --margin-mm 15
 ```
 
-This fills `template.html` with the same checked renderer as the public sample, so margins, header, contact icons and section order match the approved baseline. `--margin-mm` sets uniform page margins (the approved baseline uses 15mm); omit it to keep the template defaults. Scalar fields are HTML-escaped; block fields (`ROLES_BLOCK`, `PROJECTS_BLOCK`, `SKILLS_BLOCK`, `CERTS_BLOCK`, `EDUCATION_BLOCK`, `SUMMARY_2`) are trusted HTML, and the field set must match the template placeholders exactly.
+This fills `template.html` with the same checked renderer as the public sample, so margins, header, contact icons and section order match the approved baseline. `--margin-mm` sets uniform page margins (the approved baseline uses 15mm); omit it to keep the template defaults. When the content nearly fills one page but leaves a wide footer, add `--fill-page` to try a small ladder of spacing scales and keep the most balanced render; `--spacing-scale` sets one scale explicitly. Scalar fields are HTML-escaped; block fields (`ROLES_BLOCK`, `PROJECTS_BLOCK`, `SKILLS_BLOCK`, `CERTS_BLOCK`, `EDUCATION_BLOCK`, `SUMMARY_2`) are trusted HTML, and the field set must match the template placeholders exactly.
 
 For a PDF exported from another authoring tool:
 
@@ -157,7 +157,7 @@ Engineering, Operations/Support, Research, Management, Security and Customer-Suc
 
 ## Explore the repository
 
-[Open the interactive project guide](https://chindris-mihai-alexandru.github.io/cv-witness/assets/explore/) for the animated workflow, searchable source map, three guided reading tours and eight fictional template PDFs.
+[Open the interactive project guide](https://chindris-mihai-alexandru.github.io/cv-witness/assets/explore/) for the animated workflow, searchable source map, three guided reading tours and twelve fictional template PDFs.
 
 <p align="center">
   <a href="https://chindris-mihai-alexandru.github.io/cv-witness/assets/explore/workflow.html"><img src="assets/explore/workflow-preview.svg" alt="Approved wording passes through the shared layout, temporary PDF and delivery checks. Failure preserves prior output; passing output still needs visual and factual review." width="520"></a>
@@ -204,7 +204,7 @@ The banner source is `assets/banner.html`; it reuses `assets/mark.svg`. Render i
 
 ## Reproduce the public sample
 
-The website shows a screenshot of [this PDF](assets/sample-cv.pdf), rendered from the unchanged `template.html` using `render.sh`. The candidate, employer, credentials and achievements in [the source fixture](examples/sample-cv.json) are fictional. No private resume data is used.
+The website shows a screenshot of [this PDF](assets/sample-cv.pdf), rendered from the unchanged `template.html` using the shared checked renderer. The candidate, employer, credentials and achievements in [the source fixture](examples/sample-cv.json) are fictional. No private resume data is used.
 
 ```sh
 python3 scripts/render_sample.py

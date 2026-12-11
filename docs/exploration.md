@@ -29,7 +29,7 @@ assets/explore/workflow.html
 assets/explore/codegraph.html
 ```
 
-The landing page links eight fictional A4/Letter template PDFs. A preview is not the application document; the linked PDFs contain live text and were exported through the shared checks.
+The landing page links twelve fictional A4/Letter template PDFs (six lanes in both papers). A preview is not the application document; the linked PDFs contain live text and were exported through the shared checks.
 
 Refresh only the README image from the existing checked workflow without installing the diagram plugins:
 

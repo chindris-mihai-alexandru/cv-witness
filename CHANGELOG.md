@@ -13,6 +13,7 @@ public; their entries are consolidated summaries, not commit-for-commit notes.
 - Layout gate: `cv_layout.check_page_fill` fails any page whose bottom whitespace exceeds its top whitespace by more than 20pt (`layout_bottom_whitespace`). The mandatory `scripts/verify_layout.py` delivery gate now passes that tolerance, so an underfilled page with a large empty footer cannot be delivered. Sparse internal render fixtures remain valid because render-time geometry checks leave page fill opt-in.
 - Role-fit audit: `scripts/role_fit_audit.py` maps each posting requirement to verified evidence in `foundation.md`, classifying verdicts as matched/partial/gap. Pass `--report` for a human-readable summary.
 - Bullet audit: `scripts/bullet_audit.py` checks CV bullets for the Action + Metric + Tool pattern. A bullet missing any element is flagged for rewrite.
+- Balanced spacing: `render_sample.py --fill-page` tries a small ladder of spacing scales and keeps the most balanced one-page render; `--spacing-scale` stretches vertical rhythm (gaps, section/role spacing, list items) without changing type size or margins.
 
 - Site: the fictional sample and project page now reflect the balanced-spacing layout and the page-fill gate.
 - Posting liveness: `--json` emits a structured verdict (`verdict`, `detail`, `ats_status`, `post_end_date`) for automated triage, with the same exit codes as the text output.
@@ -23,6 +24,8 @@ public; their entries are consolidated summaries, not commit-for-commit notes.
 - Language levels: a candidate-confirmed self-declared CEFR label (for example `English (C1)`) is allowed on the CV when recorded in private provenance. The skill still forbids invented exam names, scores, dates or certificate claims, and still uses plain labels when no level is confirmed.
 - README: replaced the exhaustive repository tree with a short orientation table and a link to the new canonical [repository map](docs/repository-map.md). The drift guard now checks the map instead of forcing the README to carry every filename.
 - Posting checks: hidden-content signals now live in one shared `scripts/html_hidden.py` module used by both `posting_integrity.py` and `check_posting_liveness.py` (DRY). Phenom's `phw-d-none` class is recognised as hidden by both gates instead of only the liveness check.
+- CI: the Linux PDF-tools step prints apt output instead of `-qq`, retries `poppler-utils` up to three times, and fails with an explicit error if `pdfinfo`, `pdftotext` or `pdftoppm` is still missing, so the PDF tests cannot be skipped silently.
+- Docs and assets: the [repository map](docs/repository-map.md) lists `role_fit_audit.py`; `SKILL.md` covers proof projects as hands-on evidence, unverified visual previews, render exit codes and temporary CV inputs; the published template gallery now has all six lanes in A4 and Letter, and the README documents `--fill-page`.
 
 ### Fixed
 
@@ -38,6 +41,9 @@ public; their entries are consolidated summaries, not commit-for-commit notes.
 - Advisory role clarity: ignore page chrome (cookie banners, CSS and JSON-LD markup) when a posting is scraped as one text blob, while still reading a JSON-LD job description. Narrowed "part of the", "monthly" and generic "improve" matches that produced false clarity quotes. Regression tests cover both cases.
 - Treg sourcing reference: document that `X-Treg-Route-Max-Cost` below the cheapest provider returns a 402 plan, that actual charges must be read after the call, and that a cheap catalog entry can still be an unconnected source.
 - Browser cleanup: tolerate `PermissionError` during process-group termination on macOS and fall back to direct process cleanup. A process exiting between poll and kill no longer fails a successful render.
+- Template: role and project entries are separated, bullets reserve the date column, date floats are contained, the Hugging Face contact mark is legible, and the header gap matches the section rhythm. The public sample PDF and PNG were regenerated.
+- Layout gate: date-row text that runs into the right-aligned date column is flagged, and bullet-to-date clearance is scoped to each date band so justified full-width bullets below a float-right date are not false positives. `render_sample.py --fields` now surfaces the structured check report on failure.
+- Role-fit audit: posting requirements are segmented generically and negated evidence is ignored.
 - Delivery gates: fail closed when `pdftotext -bbox-layout` is unavailable, enforce heading-gap, bullet-edge and right-aligned date checks in both renderer and `verify_layout.py`, keep optional headings out of the default expected set, and add opt-in `--baseline` comparison using the previously dead `layout_metrics`/`compare_baseline` helpers.
 - Posting liveness: accept only http(s), never read `file://`, read HTTPError bodies for closure phrases, prefer closure evidence over a generic 404, and return exit 2 for invalid URLs. Regression tests cover all three paths.
 - Sourcing: remove stale index keys when `eu_network.dedup_jobs` replaces a row with a richer one, so a distinct role reusing the old URL is no longer dropped. `--max-postings` is now a global preflight budget, with a test.
