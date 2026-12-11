@@ -48,7 +48,7 @@ The filesystem is the source of truth. `tests/test_readme_structure.py` fails wh
 | Posting and role triage | `check_posting_liveness.py`, `posting_integrity.py`, `html_hidden.py`, `role_clarity.py`, `role_fit_audit.py`, `knockout_check.py`, `preflight.py`, `fit_score.py` |
 | Company, network and compensation | `company_context.py`, `comp_data.py`, `trust_data.py`, `public_footprint.py`, `eu_network.py`, `yc_network.py` |
 | Candidate evidence and interview prep | `linkedin_export_import.py`, `linkedin_profile_diff.py`, `private_files.py`, `star_worksheet.py`, `story_provenance.py`, `voice_corpus.py` |
-| Optional integrations and metadata | `bookface_mcp_auth.py`, `rms_metadata.py`, `ci_pdf_smoke.py` |
+| Optional integrations and metadata | `bookface_mcp_auth.py`, `hunter_io.py`, `rms_metadata.py`, `ci_pdf_smoke.py` |
 
 ## Related maps
 

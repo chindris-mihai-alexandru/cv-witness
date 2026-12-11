@@ -82,6 +82,7 @@ jobs:
         run: |
           python scripts/voice_corpus.py --help
           python scripts/check_cv.py --help
+          python scripts/hunter_io.py --help
           python scripts/render_cv.py --help
           python scripts/build_cv.py --help
           python scripts/render_exploration.py --help

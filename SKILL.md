@@ -371,6 +371,16 @@ loop, costs, the remote-filter rule and verify-before-send. Ask for remote with
 needs the user's go-ahead. Feed the chosen posting into the normal
 liveness → fit → tailor workflow below.
 
+**Optional lead lookup: Hunter.io.** When the user wants recruiter or lead
+addresses at a company and has Hunter access, `scripts/hunter_io.py` performs
+read-only `domain-search` (published addresses by domain, optionally filtered
+by department, seniority or personal/generic type), `email-finder` (one
+person's most likely address) and `verify` (deliverability signals). The key
+comes from `HUNTER_API_KEY` or a private `~/.cv-witness/hunter.key` (0600),
+never from the repository. Results are leads, not verified contacts: a
+verifier pass is not consent, and addresses belong in private notes only. See
+`references/hunter-io.md`.
+
 **Be findable, not just tailored.** The upstream `recruit` skill is the employer's
 sourcing workflow; read backwards it shows how a candidate is found, ranked and
 contacted. See `references/recruiter-search-positioning.md`: carry the target role's

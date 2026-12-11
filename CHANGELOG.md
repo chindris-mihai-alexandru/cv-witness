@@ -14,6 +14,7 @@ public; their entries are consolidated summaries, not commit-for-commit notes.
 - Role-fit audit: `scripts/role_fit_audit.py` maps each posting requirement to verified evidence in `foundation.md`, classifying verdicts as matched/partial/gap. Pass `--report` for a human-readable summary.
 - Bullet audit: `scripts/bullet_audit.py` checks CV bullets for the Action + Metric + Tool pattern. A bullet missing any element is flagged for rewrite.
 - Balanced spacing: `render_sample.py --fill-page` tries a small ladder of spacing scales and keeps the most balanced one-page render; `--spacing-scale` stretches vertical rhythm (gaps, section/role spacing, list items) without changing type size or margins.
+- Optional Hunter.io lead lookup: `scripts/hunter_io.py` performs read-only domain search, email finding and email verification with a user-supplied API key from `HUNTER_API_KEY` or a private 0600 key file. The key stays in the `X-API-KEY` header and out of URLs and error messages; results are leads, not verified contacts. See `references/hunter-io.md`.
 
 - Site: the fictional sample and project page now reflect the balanced-spacing layout and the page-fill gate.
 - Posting liveness: `--json` emits a structured verdict (`verdict`, `detail`, `ats_status`, `post_end_date`) for automated triage, with the same exit codes as the text output.
