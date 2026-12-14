@@ -59,7 +59,7 @@ python3 scripts/check_cv.py exported.pdf \
 The report checks:
 
 - A readable PDF signature and bounded file size.
-- Every page's A4/Letter geometry and the chosen page limit.
+- Every page's A4/Letter geometry, page rotation (a sideways PDF fails) and the chosen page limit.
 - Live extracted text on every page, encryption, unresolved fill/template markers and replacement glyphs.
 - Expected text supplied by the caller. Failure reports use item numbers rather than printing private claims.
 - Optional `--ordered-text` landmarks, checked in the sequence supplied; reports never echo the private text.

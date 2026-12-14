@@ -120,6 +120,12 @@ class PDFCheckTests(unittest.TestCase):
     def test_good_live_text_and_geometry_pass(self):
         self.assertTrue(self.validate(expected_text=["Alex Morgan", "Professional Experience"])["passed"])
 
+    def test_rotated_page_fails_closed(self):
+        self.box = "Page    1 size: 594.96 x 841.92 pts (A4)\nPage    1 rot:   90\n"
+        report = self.validate(expected_text=["Alex Morgan"])
+        self.assertFalse(report["passed"])
+        self.assertIn({"code": "page_rotation", "actual": [90]}, report["problems"])
+
     def test_missing_expected_text_is_redacted(self):
         report = self.validate(expected_text=["PRIVATE_MISSING_CREDENTIAL"])
         self.assertFalse(report["passed"])

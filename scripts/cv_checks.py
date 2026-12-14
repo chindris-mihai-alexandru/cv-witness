@@ -178,6 +178,12 @@ def validate_pdf(path, paper="a4", max_pages=1, expected_text=(), posting=None,
     sizes = re.findall(r"^Page\s+\d+\s+size:\s*([\d.]+)\s+x\s+([\d.]+)\s+pts", page_info, flags=re.MULTILINE)
     if not sizes and page_count == 1:
         sizes = re.findall(r"^Page size:\s*([\d.]+)\s+x\s+([\d.]+)\s+pts", page_info, flags=re.MULTILINE)
+    rotations = [int(value) for value in re.findall(
+        r"^Page\s+\d+\s+rot:\s*(\d+)", page_info, flags=re.MULTILINE)]
+    if not rotations:
+        fallback = re.search(r"^Page rot:\s*(\d+)\s*$", info, flags=re.MULTILINE)
+        if fallback:
+            rotations = [int(fallback[1])] * page_count
     text = read_text(path)
     problems = []
     if page_count > max_pages:
@@ -185,6 +191,8 @@ def validate_pdf(path, paper="a4", max_pages=1, expected_text=(), posting=None,
     expected_size = PAPER_POINTS[paper]
     if len(sizes) != page_count or any(abs(float(value) - expected_size[i]) > 1.5 for size in sizes for i, value in enumerate(size)):
         problems.append({"code": "paper_geometry", "expected": paper})
+    if any(value % 360 != 0 for value in rotations):
+        problems.append({"code": "page_rotation", "actual": rotations})
     if re.search(r"^Encrypted:\s*yes", info, flags=re.MULTILINE):
         problems.append({"code": "encrypted_pdf"})
     extracted_pages = text.split("\f")
