@@ -79,6 +79,12 @@ class PhraseTests(unittest.TestCase):
             with self.assertRaises(checks.CheckError):
                 checks.read_text(path)
 
+    def test_json_source_is_read_as_utf8_text(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "fields.json"
+            path.write_text('{"SUMMARY": "Supported 10,000+ users."}', encoding="utf-8")
+            self.assertIn("10,000+", checks.read_text(path))
+
     def test_tool_output_is_bounded_before_capture_finishes(self):
         with patch.object(checks, "MAX_BYTES", 1024):
             with self.assertRaises(checks.CheckError):

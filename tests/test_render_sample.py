@@ -71,6 +71,13 @@ class FillTemplateTests(unittest.TestCase):
         self.assertIn("--font: 9.3pt", out)  # type size untouched
         self.assertEqual(out.count("margin-bottom: 1.5px"), 2)  # each list scaled once
 
+    def test_fill_page_ladder_reaches_balanced_one_page(self):
+        # A sparse one-page CV needs a scale above 1.2 to close the footer gap;
+        # the ladder must still include the compact scales for dense CVs.
+        self.assertLess(min(rs.SPACING_LADDER), 1.0)
+        self.assertGreaterEqual(max(rs.SPACING_LADDER), 1.3)
+        self.assertEqual(list(rs.SPACING_LADDER), sorted(rs.SPACING_LADDER))
+
     def test_choose_spacing_scale_prefers_the_most_balanced_one_page(self):
         candidates = [
             {"scale": 1.2, "pages": 2},

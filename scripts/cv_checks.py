@@ -70,8 +70,8 @@ def read_text(path, pdf_allowed=True):
     if path.suffix.lower() == ".pdf" and pdf_allowed:
         # Preserve printed hyphens in wrapped URLs and technical identifiers.
         return run_tool(["pdftotext", "-layout", str(path), "-"])
-    if path.suffix.lower() not in {".txt", ".md", ".html"}:
-        raise CheckError("Use a PDF, UTF-8 text or Markdown input as appropriate.")
+    if path.suffix.lower() not in {".txt", ".md", ".html", ".json"}:
+        raise CheckError("Use a PDF, UTF-8 text, Markdown or JSON input as appropriate.")
     try:
         return path.read_text(encoding="utf-8-sig", errors="strict")
     except (OSError, UnicodeError) as error:

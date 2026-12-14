@@ -15,6 +15,8 @@ public; their entries are consolidated summaries, not commit-for-commit notes.
 - Bullet audit: `scripts/bullet_audit.py` checks CV bullets for the Action + Metric + Tool pattern. A bullet missing any element is flagged for rewrite.
 - Balanced spacing: `render_sample.py --fill-page` tries a small ladder of spacing scales and keeps the most balanced one-page render; `--spacing-scale` stretches vertical rhythm (gaps, section/role spacing, list items) without changing type size or margins.
 - Optional Hunter.io lead lookup: `scripts/hunter_io.py` performs read-only domain search, email finding and email verification with a user-supplied API key from `HUNTER_API_KEY` or a private 0600 key file. The key stays in the `X-API-KEY` header and out of URLs and error messages; results are leads, not verified contacts. See `references/hunter-io.md`.
+- Baseline drift guard: `scripts/baseline_guard.py` compares the identity line of `CV.pdf` with the preserved approved baseline and warns when a tailored PDF has been saved under the baseline name. The workflow now runs it before selecting the design reference.
+- Missing private sources: `SKILL.md` documents the fallback to the approved baseline PDF and CV guide when `foundation.md` or `provenance.md` is absent, with the number gate run against baseline text.
 
 - Site: the fictional sample and project page now reflect the balanced-spacing layout and the page-fill gate.
 - Posting liveness: `--json` emits a structured verdict (`verdict`, `detail`, `ats_status`, `post_end_date`) for automated triage, with the same exit codes as the text output.
@@ -30,6 +32,8 @@ public; their entries are consolidated summaries, not commit-for-commit notes.
 
 ### Fixed
 
+- Balanced spacing: the `--fill-page` ladder now reaches 1.5, so a sparse one-page CV can close the page-fill gap without a manual `--spacing-scale` retry; dense CVs still drop scales that overflow the page.
+- Source formats: `cv_checks.read_text` accepts JSON source files for the number gate and fit evidence instead of rejecting them as unsupported input.
 - Posting liveness: an embedded `atsStatus` is matched to the nearest `reqId` instead of a fixed character window, so large job objects no longer hide the real state. The visible-text parser now recovers correctly from mismatched or unclosed hidden tags and still excludes scripts, styles and comments.
 - Posting liveness: hidden "job has been filled" templates on Phenom-style boards no longer produce a false closure. Closure phrases are read from visible text only, an embedded `atsStatus` decides Open / On hold / Closed, an ISO `postEndDate` is honored as a deadline, and HTML entities are unescaped before the expected-title check. Regression tests cover each case.
 - Layout gate: `layout_bullet_date_clearance` now checks each dated role or project block within its own date window, so justified full-width summary and skills lines are not compared with a date from another section. The right-part detection is shared with date inference (`_right_parts`), keeping both checks consistent.
