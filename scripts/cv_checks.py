@@ -150,6 +150,22 @@ def normalized_text(text):
     return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
 
 
+METRIC_TOKEN_RE = re.compile(
+    r"(?<![\w.])(\d{1,3}(?:,\d{3})+\+?|\d+(?:[.,]\d+)?%|"
+    r"[$€£]\s?\d+(?:[.,]\d+)?[kKmM]?)(?!\w)")
+
+
+def repeated_metric_tokens(text):
+    """Quantifiable claims repeated verbatim across sections.
+
+    Proof metrics belong where the action and result give them context. A
+    figure repeated in the summary and bullets dilutes both; this returns only
+    the token strings, so reports can stay code-only.
+    """
+    found = [match.group(1).strip().lower() for match in METRIC_TOKEN_RE.finditer(text)]
+    return sorted({token for token in found if found.count(token) > 1})
+
+
 def validate_pdf(path, paper="a4", max_pages=1, expected_text=(), posting=None,
                  overlap_policy="strict", show_phrases=False, source_html=None,
                  ordered_text=(), strict_ordered_text=False):
@@ -204,6 +220,8 @@ def validate_pdf(path, paper="a4", max_pages=1, expected_text=(), posting=None,
         problems.append({"code": "unresolved_marker"})
     if "\ufffd" in text or "\x00" in text:
         problems.append({"code": "invalid_extracted_glyph"})
+    if repeated_metric_tokens(text):
+        problems.append({"code": "metric_repeated"})
     if source_html is not None and MARKER.search(source_html):
         problems.append({"code": "unresolved_source_marker"})
     normalized = normalized_text(text)

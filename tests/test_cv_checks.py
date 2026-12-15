@@ -120,6 +120,14 @@ class PDFCheckTests(unittest.TestCase):
     def test_good_live_text_and_geometry_pass(self):
         self.assertTrue(self.validate(expected_text=["Alex Morgan", "Professional Experience"])["passed"])
 
+    def test_repeated_metric_is_flagged_without_echoing_it(self):
+        self.text = ("Alex Morgan\nProfessional Summary\nKept uptime above 99%.\n"
+                     "Professional Experience\nKept uptime above 99%.\n\f")
+        report = self.validate(expected_text=["Alex Morgan"])
+        self.assertFalse(report["passed"])
+        self.assertIn({"code": "metric_repeated"}, report["problems"])
+        self.assertNotIn("99%", json.dumps(report))
+
     def test_rotated_page_fails_closed(self):
         self.box = "Page    1 size: 594.96 x 841.92 pts (A4)\nPage    1 rot:   90\n"
         report = self.validate(expected_text=["Alex Morgan"])
