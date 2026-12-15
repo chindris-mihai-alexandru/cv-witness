@@ -140,7 +140,7 @@ REQUIREMENT_HEADING = re.compile(
 )
 # Headings that end a requirements block.
 STOP_HEADING = re.compile(
-    r"\b(benefits?|about (?:us|the (?:role|team|company))|life at|perks|compensation|"
+    r"\b(benefits?|about (?:us|the (?:role|team|company|job|position))|life at|perks|compensation|"
     r"salary|how to apply|application process|hiring process|equal opportunit|privacy|"
     r"locations?|our stories|rewards|what we offer|why (?:join|arm))\b",
     re.IGNORECASE,
@@ -156,7 +156,10 @@ LOCATION_LIKE = re.compile(r"^[A-Z][\w .'-]+, [A-Z][\w .'-]+\.?$")
 SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9])")
 # A prose line with these words is a requirement even without a heading.
 REQUIREMENT_CUE = re.compile(
-    r"\b(you|your|degree|experience|knowledge|skills?|ability|proficien|familiar|"
+    r"\b(you\s+(?:have|has|must|should|need|can|bring|enjoy|are|were|"
+    r"will\s+(?:be\s+)?(?:expected|responsible|working))|"
+    r"you(?:'|’)ll\s+(?:bring|need|work)|"
+    r"your|degree|experience|knowledge|skills?|ability|proficien|familiar|"
     r"understanding|qualities|must|required|looking for|hold|enjoys?|curious|"
     r"interested|programming|responsibilities)\b",
     re.IGNORECASE,
@@ -165,7 +168,8 @@ REQUIREMENT_CUE = re.compile(
 SKIP_SENTENCE = re.compile(
     r"(we offer|you(?:'|’)ll receive|salary|relocation|visa|sponsorship|perks|benefits|"
     r"join us|apply|10x mindset|equal opportunit|privacy|global graduate conference|"
-    r"wellbeing|health|working at arm|rewards package|cookie)",
+    r"wellbeing|health|working at arm|rewards package|cookie|"
+    r"strong candidates|candidates will|we hire|we(?:'|’)re hiring)",
     re.IGNORECASE,
 )
 # Low-signal words that should not decide a verdict on their own.
@@ -287,13 +291,17 @@ def extract_requirement_blocks(posting: str) -> list[dict]:
         if bullet:
             add(bullet.group(1), "bullets", MIN_BULLET_CHARS)
             continue
-        if in_requirements or (
-            REQUIREMENT_CUE.search(line)
-            and not SKIP_SENTENCE.search(line)
-            and not line.endswith(":")
-        ):
+        if not line.endswith(":") and (
+            in_requirements or REQUIREMENT_CUE.search(line)
+        ) and not SKIP_SENTENCE.search(line):
             for sentence in split_sentences(line):
-                add(sentence, "prose", MIN_PROSE_CHARS)
+                # Apply the cue per sentence: one marketing sentence on a line
+                # must not drag every other sentence into the requirement list.
+                if in_requirements or (
+                    REQUIREMENT_CUE.search(sentence)
+                    and not SKIP_SENTENCE.search(sentence)
+                ):
+                    add(sentence, "prose", MIN_PROSE_CHARS)
         if len(blocks) >= MAX_REQUIREMENTS:
             break
     return blocks[:MAX_REQUIREMENTS]

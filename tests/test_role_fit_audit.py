@@ -58,6 +58,26 @@ class RoleFitAuditTests(unittest.TestCase):
             foundation_path.write_text(foundation, encoding="utf-8")
             return rfa.audit(str(posting_path), str(foundation_path))
 
+    def test_about_the_job_prose_is_not_a_requirement(self):
+        posting = """Software Engineer
+Example Corp.
+
+Requirements
+You have strong Python skills. You have worked with REST APIs.
+
+About the job
+Site Reliability Engineering is what you get when you treat operations as if it's a software problem.
+You will join a global team.
+
+Responsibilities
+- Write product or system development code.
+"""
+        report = self.audit(posting)
+        texts = [item["text"] for item in report["requirements"]]
+        self.assertEqual(report["requirement_count"], 3, texts)
+        self.assertFalse(any("what you get" in text for text in texts))
+        self.assertFalse(any("global team" in text for text in texts))
+
     def test_bullets_are_individual_requirements(self):
         report = self.audit(BULLET_POSTING)
         self.assertEqual(report["requirement_count"], 5)
