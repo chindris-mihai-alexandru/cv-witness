@@ -100,6 +100,21 @@ def read_http_text(response, limit=MAX_HTTP_BYTES, encoding="utf-8"):
     return read_http_bytes(response, limit).decode(encoding, errors="replace")
 
 
+def read_bounded_text(stream, limit=MAX_BYTES):
+    """Read a text stream/file object with a hard cap; raise on overflow."""
+    chunks = []
+    total = 0
+    while True:
+        chunk = stream.read(65536)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > limit:
+            raise CheckError("Input exceeds the size limit.")
+        chunks.append(chunk)
+    return "".join(chunks)
+
+
 def extract_pdf_text(path, bbox=False):
     """Bounded pdftotext extraction; fails (never empty-passes) on tool error."""
     return run_tool(["pdftotext", "-bbox-layout" if bbox else "-layout", str(path), "-"])

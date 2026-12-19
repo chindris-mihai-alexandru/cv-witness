@@ -57,9 +57,9 @@ import urllib.parse
 import urllib.request
 
 try:
-    from cv_checks import CheckError, read_http_bytes, read_http_text
+    from cv_checks import CheckError, read_bounded_text, read_http_bytes, read_http_text
 except ImportError:  # package import (tests import scripts.*)
-    from scripts.cv_checks import CheckError, read_http_bytes, read_http_text
+    from scripts.cv_checks import CheckError, read_bounded_text, read_http_bytes, read_http_text
 
 ADZUNA_BASE = "https://api.adzuna.com/v1/api/jobs/{country}/search/{page}"
 
@@ -120,7 +120,11 @@ def _load_adzuna_keys(key_file: str | None) -> tuple[str, str]:
         mode = os.stat(key_file).st_mode & 0o777
         if mode & 0o077:
             print(f"warning: {key_file} is not 0600 (mode {oct(mode)}); chmod it", file=sys.stderr)
-        lines = [l.strip() for l in open(key_file).read().splitlines() if "=" in l]
+        try:
+            with open(key_file, encoding="utf-8", errors="replace") as handle:
+                lines = [l.strip() for l in read_bounded_text(handle, limit=65536).splitlines() if "=" in l]
+        except CheckError as e:
+            raise EuNetworkError("Adzuna key file exceeds the size limit") from e
         for line in lines:
             k, _, v = line.partition("=")
             if k.strip() == "ADZUNA_APP_ID":
@@ -496,9 +500,13 @@ def cmd_ats(args: argparse.Namespace) -> int:
 def cmd_dedup(args: argparse.Namespace) -> int:
     """Dedup a pooled jobs JSON (a list, or an object with a 'jobs' list)."""
     try:
-        raw = open(args.file, encoding="utf-8").read() if args.file else sys.stdin.read()
+        if args.file:
+            with open(args.file, encoding="utf-8", errors="replace") as handle:
+                raw = read_bounded_text(handle)
+        else:
+            raw = read_bounded_text(sys.stdin)
         data = json.loads(raw)
-    except (OSError, json.JSONDecodeError) as e:
+    except (OSError, json.JSONDecodeError, CheckError) as e:
         print(f"dedup: cannot read jobs JSON: {e}", file=sys.stderr)
         return 2
     rows = data.get("jobs") if isinstance(data, dict) else data

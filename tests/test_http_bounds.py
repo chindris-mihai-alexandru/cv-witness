@@ -53,3 +53,14 @@ class EuNetworkBoundTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReadBoundedTextTests(unittest.TestCase):
+    def test_over_limit_raises(self):
+        import io
+        with self.assertRaises(cv_checks.CheckError):
+            cv_checks.read_bounded_text(io.StringIO("x" * 100), limit=10)
+
+    def test_under_limit_returns_text(self):
+        import io
+        self.assertEqual(cv_checks.read_bounded_text(io.StringIO("abc"), limit=10), "abc")

@@ -17,6 +17,11 @@ import sys
 import unicodedata
 from pathlib import Path
 
+try:
+    from cv_checks import CheckError, read_bounded_text
+except ImportError:  # package import (tests import scripts.*)
+    from scripts.cv_checks import CheckError, read_bounded_text
+
 if __package__:
     from .html_hidden import hidden_in_attr_text
 else:
@@ -142,10 +147,15 @@ def main() -> int:
     parser.add_argument("--html", action="store_true", help="Treat input as HTML")
     parser.add_argument("--json", action="store_true", help="Print findings JSON only")
     args = parser.parse_args()
-    if args.posting:
-        text = Path(args.posting).read_text(encoding="utf-8", errors="replace")
-    else:
-        text = sys.stdin.read()
+    try:
+        if args.posting:
+            with Path(args.posting).open(encoding="utf-8", errors="replace") as handle:
+                text = read_bounded_text(handle)
+        else:
+            text = read_bounded_text(sys.stdin)
+    except (CheckError, OSError) as error:
+        print(f"posting-integrity: {error}", file=sys.stderr)
+        return 2
     report = scan(text, args.html)
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))

@@ -17,6 +17,11 @@ import re
 import sys
 from pathlib import Path
 
+try:
+    from cv_checks import CheckError, read_bounded_text
+except ImportError:  # package import (tests import scripts.*)
+    from scripts.cv_checks import CheckError, read_bounded_text
+
 POINTS = {
     "supervisor": (
         r"(?:reports? to|reporting to|direct supervisor|line manager|department manager|"
@@ -193,8 +198,15 @@ def main() -> int:
     parser.add_argument("posting", nargs="?", help="Posting text file; omit for stdin")
     parser.add_argument("--json", action="store_true", help="Print findings JSON only")
     args = parser.parse_args()
-    text = (Path(args.posting).read_text(encoding="utf-8", errors="replace")
-            if args.posting else sys.stdin.read())
+    try:
+        if args.posting:
+            with Path(args.posting).open(encoding="utf-8", errors="replace") as handle:
+                text = read_bounded_text(handle)
+        else:
+            text = read_bounded_text(sys.stdin)
+    except (CheckError, OSError) as error:
+        print(f"role-clarity: {error}", file=sys.stderr)
+        return 2
     report = analyze(text)
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
