@@ -92,7 +92,7 @@ class BundesagenturTests(unittest.TestCase):
     def test_normalizes_german_fields(self):
         payload = json.dumps(BA_PAYLOAD).encode()
         ctx = mock.MagicMock()
-        ctx.read.return_value = payload
+        ctx.read.side_effect = [payload, b""]
         ctx.__enter__.return_value = ctx
         with mock.patch("urllib.request.urlopen", return_value=ctx):
             rows = eu_network.bundesagentur_search("Python", "Berlin", 5)

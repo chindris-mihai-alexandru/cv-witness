@@ -17,6 +17,11 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+
+try:
+    from cv_checks import CheckError, read_http_bytes, read_http_text
+except ImportError:  # package import (tests import scripts.*)
+    from scripts.cv_checks import CheckError, read_http_bytes, read_http_text
 from pathlib import Path
 
 BASE_URL = "https://api.hunter.io/v2"
@@ -98,13 +103,18 @@ def _request(endpoint, params, api_key, timeout=30):
     })
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            body = response.read().decode("utf-8", "replace")
+            body = read_http_text(response)
             credits = {
                 "used": response.headers.get("X-Credits-Used"),
                 "unit": response.headers.get("X-Credits-Unit"),
             }
+    except CheckError:
+        return None, None, "Hunter response exceeds the size limit"
     except urllib.error.HTTPError as error:
-        body = error.read().decode("utf-8", "replace")
+        try:
+            body = read_http_text(error, limit=65536)
+        except CheckError:
+            body = ""
         error.close()
         return None, None, _api_error(error.code, body, api_key)
     except urllib.error.URLError as error:

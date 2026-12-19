@@ -37,6 +37,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+try:
+    from cv_checks import CheckError, read_http_bytes, read_http_text
+except ImportError:  # package import (tests import scripts.*)
+    from scripts.cv_checks import CheckError, read_http_bytes, read_http_text
+
 EUPTD_BASE = "https://euptd.eu/salary"
 WAGEAPI_BASE = "https://salary.wageapi.com/api/v1"
 
@@ -86,8 +91,8 @@ def _get(url: str, headers: dict | None = None, timeout: int = 25) -> str | None
         url, headers={"Accept": "application/json", "User-Agent": "cv-witness/1.0", **(headers or {})})
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            return response.read().decode("utf-8", "replace")
-    except (urllib.error.URLError, OSError, TimeoutError, ValueError):
+            return read_http_text(response)
+    except (urllib.error.URLError, OSError, TimeoutError, ValueError, CheckError):
         return None
 
 

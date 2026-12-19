@@ -43,6 +43,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+try:
+    from cv_checks import CheckError, read_http_bytes, read_http_text
+except ImportError:  # package import (tests import scripts.*)
+    from scripts.cv_checks import CheckError, read_http_bytes, read_http_text
+
 AUTH_SERVER = "https://account.ycombinator.com"
 MCP_ENDPOINT = "https://api.ycombinator.com/v1/mcp"
 RESOURCE = "https://api.ycombinator.com"
@@ -62,9 +67,15 @@ def _post(url: str, data: dict | bytes, headers: dict | None = None) -> tuple[in
     )
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
-            return r.status, r.read().decode(errors="replace")
+            try:
+                return r.status, read_http_text(r)
+            except CheckError:
+                return r.status, ""
     except urllib.error.HTTPError as e:
-        return e.code, e.read().decode(errors="replace")
+        try:
+            return e.code, read_http_text(e)
+        except CheckError:
+            return e.code, ""
 
 
 def register_client() -> str:
@@ -84,10 +95,12 @@ def register_client() -> str:
     )
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
-            info = json.loads(r.read().decode())
+            info = json.loads(read_http_bytes(r))
         return info["client_id"]
+    except CheckError as e:
+        raise RuntimeError("client registration failed: response too large") from e
     except urllib.error.HTTPError as e:
-        raise RuntimeError(f"client registration failed: HTTP {e.code} {e.read()[:200]!r}")
+        raise RuntimeError(f"client registration failed: HTTP {e.code} {read_http_bytes(e, 8192)[:200]!r}")
 
 
 def authorize_url(client_id: str) -> tuple[str, str]:
@@ -222,9 +235,10 @@ def _http_error_detail(error) -> str:
     challenge = error.headers.get("WWW-Authenticate") if getattr(error, "headers", None) else None
     if challenge:
         detail += f"; WWW-Authenticate: {challenge}"
-    raw = error.read()
-    if isinstance(raw, bytes):
-        raw = raw.decode("utf-8", errors="replace")
+    try:
+        raw = read_http_bytes(error, limit=65536).decode("utf-8", errors="replace")
+    except CheckError:
+        raw = ""
     if raw:
         detail += f"; body: {str(raw)[:200]}"
     return detail
@@ -242,7 +256,9 @@ def _mcp_call(token: str, method: str, params: dict | None = None, reqid: int = 
     )
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
-            return json.loads(r.read().decode(errors="replace"))
+            return json.loads(read_http_text(r))
+    except CheckError:
+        return {"error": "response exceeds the size limit"}
     except urllib.error.HTTPError as e:
         return {"error": _http_error_detail(e)}
 

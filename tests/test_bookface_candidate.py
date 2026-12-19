@@ -19,8 +19,9 @@ class FakeHTTPError(Exception):
         self.headers = {"WWW-Authenticate": challenge} if challenge else {}
         self._body = body.encode()
 
-    def read(self):
-        return self._body
+    def read(self, n=-1):
+        body, self._body = self._body, b""
+        return body if n < 0 else body[:n]
 
 
 class CandidateActionTest(unittest.TestCase):

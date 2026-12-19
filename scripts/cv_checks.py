@@ -78,6 +78,28 @@ def read_text(path, pdf_allowed=True):
         raise CheckError("Text input must be readable UTF-8.") from error
 
 
+MAX_HTTP_BYTES = 4 * 1024 * 1024
+
+
+def read_http_bytes(response, limit=MAX_HTTP_BYTES):
+    """Read an HTTP response/stream with a hard size cap (slow-drip safe)."""
+    chunks = []
+    total = 0
+    while True:
+        chunk = response.read(65536)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > limit:
+            raise CheckError("HTTP response exceeds the size limit.")
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def read_http_text(response, limit=MAX_HTTP_BYTES, encoding="utf-8"):
+    return read_http_bytes(response, limit).decode(encoding, errors="replace")
+
+
 def extract_pdf_text(path, bbox=False):
     """Bounded pdftotext extraction; fails (never empty-passes) on tool error."""
     return run_tool(["pdftotext", "-bbox-layout" if bbox else "-layout", str(path), "-"])

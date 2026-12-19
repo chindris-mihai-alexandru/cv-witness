@@ -23,8 +23,9 @@ class FakeResponse:
         self.body = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
         self.headers = headers or {}
 
-    def read(self):
-        return self.body
+    def read(self, n=-1):
+        body, self.body = self.body, b""
+        return body if n < 0 else body[:n]
 
     def __enter__(self):
         return self

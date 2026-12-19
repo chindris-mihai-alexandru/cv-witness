@@ -37,6 +37,11 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+
+try:
+    from cv_checks import CheckError, read_http_bytes, read_http_text
+except ImportError:  # package import (tests import scripts.*)
+    from scripts.cv_checks import CheckError, read_http_bytes, read_http_text
 from pathlib import Path
 
 if __package__:
@@ -133,8 +138,8 @@ def mcp_funding_lookup(company: str) -> dict | None:
     )
     try:
         with urllib.request.urlopen(request, timeout=25) as response:
-            body = response.read().decode("utf-8", "replace")
-    except (urllib.error.URLError, OSError, TimeoutError):
+            body = read_http_text(response)
+    except (urllib.error.URLError, OSError, TimeoutError, CheckError):
         return None
     for line in body.splitlines():
         if not line.startswith("data:"):

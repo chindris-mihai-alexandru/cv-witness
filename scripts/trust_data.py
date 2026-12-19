@@ -30,6 +30,11 @@ import json
 import urllib.error
 import urllib.request
 
+try:
+    from cv_checks import CheckError, read_http_bytes, read_http_text
+except ImportError:  # package import (tests import scripts.*)
+    from scripts.cv_checks import CheckError, read_http_bytes, read_http_text
+
 HIRELOG_URL = "https://hirelog.dev/mcp"
 
 # Hirelog's own published threshold for "rely on it".
@@ -58,8 +63,8 @@ def _post(url: str, payload: dict, timeout: int = 25,
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            body = response.read().decode("utf-8", "replace")
-    except (urllib.error.URLError, OSError, TimeoutError, ValueError):
+            body = read_http_text(response)
+    except (urllib.error.URLError, OSError, TimeoutError, ValueError, CheckError):
         return None
     return _parse_envelope(body)
 

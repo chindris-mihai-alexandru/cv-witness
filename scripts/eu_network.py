@@ -56,6 +56,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+try:
+    from cv_checks import CheckError, read_http_bytes, read_http_text
+except ImportError:  # package import (tests import scripts.*)
+    from scripts.cv_checks import CheckError, read_http_bytes, read_http_text
+
 ADZUNA_BASE = "https://api.adzuna.com/v1/api/jobs/{country}/search/{page}"
 
 # Official public ATS endpoints (no auth required)
@@ -84,9 +89,11 @@ def _get(url: str, timeout: int = 25) -> dict:
                                                "User-Agent": "cv-witness/1.0"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.loads(r.read().decode(errors="replace"))
+            return json.loads(read_http_text(r))
+    except CheckError as e:
+        raise EuNetworkError(f"response too large from {url}") from e
     except urllib.error.HTTPError as e:
-        raise EuNetworkError(f"HTTP {e.code} from {url}: {e.read()[:200]!r}") from e
+        raise EuNetworkError(f"HTTP {e.code} from {url}: {read_http_bytes(e, 8192)[:200]!r}") from e
     except urllib.error.URLError as e:
         raise EuNetworkError(f"network error for {url}: {e.reason}") from e
 
@@ -216,9 +223,11 @@ def bundesagentur_search(query: str, where: str = "", limit: int = 10) -> list[d
                                                "User-Agent": "cv-witness/1.0"})
     try:
         with urllib.request.urlopen(req, timeout=25) as r:
-            data = json.loads(r.read().decode(errors="replace"))
+            data = json.loads(read_http_text(r))
+    except CheckError as e:
+        raise EuNetworkError("Bundesagentur response too large") from e
     except urllib.error.HTTPError as e:
-        raise EuNetworkError(f"Bundesagentur HTTP {e.code}: {e.read()[:200]!r}") from e
+        raise EuNetworkError(f"Bundesagentur HTTP {e.code}: {read_http_bytes(e, 8192)[:200]!r}") from e
     except urllib.error.URLError as e:
         raise EuNetworkError(f"Bundesagentur network error: {e.reason}") from e
     rows = []
