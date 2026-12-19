@@ -8,6 +8,8 @@ public; their entries are consolidated summaries, not commit-for-commit notes.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-19
+
 ### Added
 
 - Layout gate: `cv_layout.check_page_fill` fails any page whose bottom whitespace exceeds its top whitespace by more than 20pt (`layout_bottom_whitespace`). The mandatory `scripts/verify_layout.py` delivery gate now passes that tolerance, so an underfilled page with a large empty footer cannot be delivered. Sparse internal render fixtures remain valid because render-time geometry checks leave page fill opt-in.

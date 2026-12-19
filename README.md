@@ -215,7 +215,7 @@ The helper fills the canonical template, runs the existing renderer, checks one-
 
 ## Versioning
 
-Stable from 1.0.0. See [docs/versioning.md](docs/versioning.md) for the release policy.
+Stable from 1.0.0; current release 1.1.0. See [docs/versioning.md](docs/versioning.md) for the release policy.
 
 ## Contributing and status
 
