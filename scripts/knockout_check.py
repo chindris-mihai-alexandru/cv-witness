@@ -44,13 +44,22 @@ class KnockoutError(Exception):
 MONTHS = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*"
 YEAR_RE = re.compile(r"\b(19|20)\d{2}\b")
 
+WORD_YEARS = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+    "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "fifteen": 15,
+    "twenty": 20,
+}
 EXPERIENCE_PATTERNS = [
     re.compile(r"(\d+)\s*[-–]\s*(\d+)\s*years?", re.I),          # "4-6 years" (explicit range)
     re.compile(r"(\d+)\s*to\s*(\d+)\s*years?", re.I),            # "2 to 6 years"
-    re.compile(r"(\d+)\s*\+?\s*years?\s+(?:of\s+)?(?:professional\s+|relevant\s+|post[- ]?graduation\s+)?experience", re.I),
+    re.compile(r"(\d+)\s*\+?\s*years?'?\s+(?:of\s+)?(?:professional\s+|relevant\s+|post[- ]?graduation\s+)?experience", re.I),
     re.compile(r"(\d+)\s*\+?\s*years?\s+(?:of\s+)?experience\s+(?:in|with)", re.I),
     re.compile(r"experience\s*(?:of\s*)?(?:at\s+least\s*)?(\d+)\s*\+?\s*years?", re.I),
-    re.compile(r"(\d+)\s*\+?\s*years?\s+(?:of\s+)?(?:industry\s+|work\s+)?experience", re.I),
+    re.compile(r"(\d+)\s*\+?\s*years?'?\s+(?:of\s+)?(?:industry\s+|work\s+)?experience", re.I),
+    # Requirement-shaped phrasings without a following "experience":
+    # "at least 5+ years", "minimum of three years", "five years of experience".
+    re.compile(r"(?:at least|minimum(?:\s+of)?)\s+(\d+|[a-z]+)\+?\s*years?", re.I),
+    re.compile(r"\b(" + "|".join(WORD_YEARS) + r")\s+years?\s+(?:of\s+)?experience", re.I),
     # "3+ years system development, network operations, software support, IT
     # experience" - a noun list sits between the number and "experience".
     re.compile(r"(\d+)\s*\+?\s*years?\s+(?:of\s+)?(?:prior\s+)?[a-z][a-z ,/&\-]{2,300}?experience", re.I),
@@ -466,10 +475,14 @@ def extract_signals(posting: str) -> dict:
         years = []
         for pat in EXPERIENCE_PATTERNS[2:]:
             for m in pat.finditer(posting):
+                token = m.group(1)
                 try:
-                    years.append((int(m.group(1)), m.start()))
+                    value = int(token)
                 except (ValueError, IndexError):
+                    value = WORD_YEARS.get(str(token).lower())
+                if value is None:
                     continue
+                years.append((value, m.start()))
         # A lone decade-spanning number is usually the COMPANY's tenure, not a
         # candidate requirement ("a firm with over 22 years of experience").
         # No mainstream role requires 15+ years literally; drop such frames

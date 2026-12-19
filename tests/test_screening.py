@@ -42,6 +42,16 @@ class KnockoutSignalTests(unittest.TestCase):
         posting = "A senior staff role for someone with 20+ years of experience."
         self.assertEqual(knockout_check.extract_signals(posting).get("min_years"), 20)
 
+    def test_word_number_and_at_least_phrasings(self):
+        self.assertEqual(knockout_check.extract_signals(
+            "We require at least five years of experience.").get("min_years"), 5)
+        self.assertEqual(knockout_check.extract_signals(
+            "at least 5+ years").get("min_years"), 5)
+        self.assertEqual(knockout_check.extract_signals(
+            "minimum 3 years' experience").get("min_years"), 3)
+        self.assertEqual(knockout_check.extract_signals(
+            "one year of experience").get("min_years"), 1)
+
     def test_takes_the_largest_stated_minimum(self):
         posting = "2+ years of experience; senior roles need 6 years of experience."
         self.assertEqual(knockout_check.extract_signals(posting).get("min_years"), 6)
