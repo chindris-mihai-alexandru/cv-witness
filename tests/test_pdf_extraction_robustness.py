@@ -90,5 +90,8 @@ class HuggingFaceIconTests(unittest.TestCase):
         self.assertIn('href="{{HUGGINGFACE_URL}}"', template)
         # Official Simple Icons huggingface path (CC0), filled monochrome.
         self.assertIn("M1.4446 11.5059", template)
+        # The glyph spans the full 0..24 width; without padding its edge
+        # strokes clip against the SVG viewport (perceived as cut off).
+        self.assertIn('viewBox="-1 0 26 24"', template)
         self.assertNotIn("hf-mark", template)
         self.assertNotIn('aria-hidden="true">HF<', template)

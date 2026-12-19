@@ -32,6 +32,8 @@ public; their entries are consolidated summaries, not commit-for-commit notes.
 
 ### Fixed
 
+- Hugging Face glyph padding: the official mark spans the full width of its 24-unit viewBox (sampled bbox x 0..24), so its edge strokes clipped in render. The header SVG now uses a padded `viewBox="-1 0 26 24"` at 12px, with a regression assertion.
+
 - Hugging Face header icon: replaced the bold-text "HF" monogram with the official Hugging Face glyph (Simple Icons, CC0) as a filled monochrome SVG in `template.html`, matching the other contact icons; dead `.hf-mark` CSS removed. The link target was already correct (`HUGGINGFACE_URL`); extraction now yields "Hugging Face" instead of "HF". Regression test asserts the glyph and placeholder in the template.
 
 - Shared bounded PDF extraction: every `pdftotext`/`pdffonts` call now goes through `cv_checks.run_tool` (timeout, size cap, nonzero exit is an error) via `extract_pdf_text`/`read_text`. Previously `bullet_audit` exited 0 on a corrupt PDF, `humane_audit` raised a raw traceback, `ats_validate` ignored tool failures, and several calls were unbounded; a blank/image-only PDF also false-passed `bullet_audit`. All extraction paths now fail closed with exit 2, with regression coverage in `tests/test_pdf_extraction_robustness.py`. Remaining local `git` calls in the PII guard and exploration renderer gained explicit timeouts.
