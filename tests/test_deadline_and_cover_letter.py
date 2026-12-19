@@ -3,7 +3,6 @@ import datetime
 import io
 import json
 import os
-import subprocess
 import sys
 import unittest
 from contextlib import redirect_stdout, redirect_stderr

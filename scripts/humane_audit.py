@@ -27,7 +27,6 @@ from __future__ import annotations
 import argparse
 import html as _html
 import re
-import subprocess
 import sys
 from pathlib import Path
 

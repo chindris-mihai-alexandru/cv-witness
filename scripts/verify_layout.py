@@ -28,18 +28,17 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
 import sys
 from pathlib import Path
 
 if __package__:
-    from .cv_checks import CheckError, CheckFailure, MAX_BYTES, extract_pdf_text, validate_pdf
+    from .cv_checks import CheckError, MAX_BYTES, extract_pdf_text, validate_pdf
     from .cv_layout import (parse_pages, check_layout, PAGE_FILL_TOLERANCE_PT,
                             LAYOUT_TOLERANCE_PT, section_headings, right_aligned_dates,
                             check_bullet_date_clearance, layout_metrics, compare_baseline,
                             BASELINE_TOLERANCE_PT)
 else:
-    from cv_checks import CheckError, CheckFailure, MAX_BYTES, extract_pdf_text, validate_pdf
+    from cv_checks import CheckError, MAX_BYTES, extract_pdf_text, validate_pdf
     from cv_layout import (parse_pages, check_layout, PAGE_FILL_TOLERANCE_PT,
                            LAYOUT_TOLERANCE_PT, section_headings, right_aligned_dates,
                            check_bullet_date_clearance, layout_metrics, compare_baseline,

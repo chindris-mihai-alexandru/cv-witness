@@ -4,7 +4,6 @@ The tests mock subprocess output — they do not require a yc login or network
 access, so the full suite runs in CI without credentials.
 """
 import json
-import subprocess
 import sys
 import unittest
 from pathlib import Path

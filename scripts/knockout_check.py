@@ -25,9 +25,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
 import sys
-from pathlib import Path
 
 try:
     from cv_checks import CheckError, read_text as _shared_read_text

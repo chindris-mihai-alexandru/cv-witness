@@ -31,9 +31,9 @@ import urllib.error
 import urllib.request
 
 try:
-    from cv_checks import CheckError, read_http_bytes, read_http_text
+    from cv_checks import CheckError, read_http_text
 except ImportError:  # package import (tests import scripts.*)
-    from scripts.cv_checks import CheckError, read_http_bytes, read_http_text
+    from scripts.cv_checks import CheckError, read_http_text
 
 HIRELOG_URL = "https://hirelog.dev/mcp"
 

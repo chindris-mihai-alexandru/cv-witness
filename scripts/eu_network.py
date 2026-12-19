@@ -116,7 +116,6 @@ def _load_adzuna_keys(key_file: str | None) -> tuple[str, str]:
     app_id = os.environ.get("ADZUNA_APP_ID")
     key = os.environ.get("ADZUNA_API_KEY")
     if key_file and os.path.isfile(key_file):
-        import stat
         mode = os.stat(key_file).st_mode & 0o777
         if mode & 0o077:
             print(f"warning: {key_file} is not 0600 (mode {oct(mode)}); chmod it", file=sys.stderr)

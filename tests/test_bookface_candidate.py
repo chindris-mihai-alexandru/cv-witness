@@ -1,5 +1,4 @@
 """Candidate-side Bookface action helpers (fictional tool schemas only)."""
-import json
 import os
 import stat
 import sys

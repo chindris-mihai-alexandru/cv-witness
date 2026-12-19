@@ -177,7 +177,7 @@ class VerifyLayoutCliTests(unittest.TestCase):
     def test_over_size_pdf_rejected(self):
         with mock.patch.object(verify_layout.Path, "is_file", return_value=True), \
              mock.patch.object(verify_layout.Path, "stat") as st, \
-             mock.patch("sys.stderr") as err:
+             mock.patch("sys.stderr"):
             st.return_value.st_size = verify_layout.MAX_BYTES + 1
             code = verify_layout.main()
         self.assertEqual(code, 2)

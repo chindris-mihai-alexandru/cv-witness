@@ -6,9 +6,9 @@ import json
 import sys
 
 if __package__:
-    from .cv_checks import CheckError, overlap_report, read_text, words
+    from .cv_checks import CheckError, overlap_report, read_text
 else:
-    from cv_checks import CheckError, overlap_report, read_text, words
+    from cv_checks import CheckError, overlap_report, read_text
 
 
 def main(argv=None):

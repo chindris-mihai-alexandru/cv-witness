@@ -13,13 +13,12 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import sys
 from pathlib import Path
 
 if __package__:
-    from .rms_metadata import html_text, span_text
+    from .rms_metadata import span_text
 else:
-    from rms_metadata import html_text, span_text
+    from rms_metadata import span_text
 
 
 def normal(text: str) -> str:

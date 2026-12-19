@@ -3,11 +3,8 @@
 Fixtures are fictional (example.* domains / made-up repo ids). No real token,
 name, email or private foundation content appears here (test_no_personal_data.py).
 """
-import json
-import os
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
