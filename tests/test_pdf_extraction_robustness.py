@@ -82,3 +82,13 @@ class BlankPdfTests(unittest.TestCase):
         self.addCleanup(Path(blank).unlink, missing_ok=True)
         r = run_script("bullet_audit.py", blank)
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+
+
+class HuggingFaceIconTests(unittest.TestCase):
+    def test_template_uses_official_hf_glyph_not_text_mark(self):
+        template = (ROOT / "template.html").read_text(encoding="utf-8")
+        self.assertIn('href="{{HUGGINGFACE_URL}}"', template)
+        # Official Simple Icons huggingface path (CC0), filled monochrome.
+        self.assertIn("M1.4446 11.5059", template)
+        self.assertNotIn("hf-mark", template)
+        self.assertNotIn('aria-hidden="true">HF<', template)
