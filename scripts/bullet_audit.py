@@ -28,6 +28,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+try:
+    from cv_checks import CheckError, read_text as _shared_read_text
+except ImportError:  # package import (tests import scripts.*)
+    from scripts.cv_checks import CheckError, read_text as _shared_read_text
+
 
 class BulletAuditError(Exception):
     """Raised for input or tool failures."""
@@ -79,19 +84,17 @@ TOOL_RE = re.compile(
 
 
 def read_text(path: str) -> str:
-    p = Path(path)
-    if not p.is_file():
-        raise BulletAuditError(f"File not found: {path}")
-    if p.suffix.lower() == ".pdf":
-        try:
-            # -layout preserves the indentation that distinguishes bullets
-            # from headings and flush-left body text.
-            r = subprocess.run(["pdftotext", "-layout", path, "-"],
-                               capture_output=True, text=True, check=False)
-        except OSError as e:
-            raise BulletAuditError(f"pdftotext failed: {e}") from e
-        return r.stdout
-    return p.read_text(encoding="utf-8", errors="replace")
+    # Shared bounded extraction: a failing pdftotext is an error (exit 2),
+    # never a silent empty text that would false-pass the audit.
+    try:
+        text = _shared_read_text(path)
+    except CheckError as e:
+        raise BulletAuditError(str(e)) from e
+    if str(path).lower().endswith(".pdf") and not text.strip():
+        # A blank or image-only PDF extracts to nothing; auditing that as
+        # "no bullets found" would false-pass an unreadable CV.
+        raise BulletAuditError("PDF extracted to no text (blank or image-only input?)")
+    return text
 
 
 # Block kinds whose bullets must follow the three-bullet contract.

@@ -245,10 +245,15 @@ def render_html(source, output, paper="a4", max_pages=1, expected_text=(),
         # Layout gate: verify date right-alignment, heading-gap consistency and
         # bullet left edges from the rendered PDF's bbox output. The delivery
         # gate (verify_layout.py) additionally enforces vertical page fill.
-        import subprocess as _sp
-        bbox = _sp.run(["pdftotext", "-bbox-layout", str(pdf_path), "-"],
-                       capture_output=True, text=True)
-        if bbox.returncode != 0 or not bbox.stdout:
+        try:
+            from cv_checks import extract_pdf_text as _extract_bbox
+        except ImportError:
+            from scripts.cv_checks import extract_pdf_text as _extract_bbox
+        try:
+            bbox_text = _extract_bbox(pdf_path, bbox=True)
+        except Exception:
+            bbox_text = ""
+        if not bbox_text:
             report["layout_problems"] = [{"code": "layout_check_unavailable",
                                           "detail": "pdftotext bbox produced no usable output"}]
             raise CheckFailure(report)
@@ -258,7 +263,7 @@ def render_html(source, output, paper="a4", max_pages=1, expected_text=(),
         except ImportError:
             from scripts.cv_layout import (parse_pages, check_layout, LAYOUT_TOLERANCE_PT,
                                            section_headings, right_aligned_dates)
-        pages = parse_pages(bbox.stdout)
+        pages = parse_pages(bbox_text)
         layout_problems = check_layout(
             pages,
             headings=section_headings(expected_text),

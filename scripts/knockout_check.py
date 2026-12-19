@@ -29,6 +29,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+try:
+    from cv_checks import CheckError, read_text as _shared_read_text
+except ImportError:  # package import (tests import scripts.*)
+    from scripts.cv_checks import CheckError, read_text as _shared_read_text
+
 
 class KnockoutError(Exception):
     """Raised for input or tool failures."""
@@ -239,17 +244,12 @@ CERTIFICATION_PATTERNS = [
 
 
 def read_text(path: str) -> str:
-    p = Path(path)
-    if not p.is_file():
-        raise KnockoutError(f"File not found: {path}")
-    if p.suffix.lower() == ".pdf":
-        try:
-            r = subprocess.run(["pdftotext", "-layout", path, "-"],
-                               capture_output=True, text=True, check=False)
-        except OSError as e:
-            raise KnockoutError(f"pdftotext failed: {e}") from e
-        return r.stdout
-    return p.read_text(encoding="utf-8", errors="replace")
+    # Shared bounded extraction: tool failure is an error, never empty text
+    # that would downgrade every signal to UNCLEAR.
+    try:
+        return _shared_read_text(path)
+    except CheckError as e:
+        raise KnockoutError(str(e)) from e
 
 
 # City -> ISO-3166-1 alpha-2 for the cities that appear in European posting

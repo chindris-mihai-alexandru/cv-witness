@@ -195,18 +195,16 @@ class VerifyLayoutCliTests(unittest.TestCase):
              mock.patch.object(verify_layout.Path, "stat") as st, \
              mock.patch.object(verify_layout, "validate_pdf",
                                side_effect=fake_validate), \
-             mock.patch.object(verify_layout.subprocess, "run") as run, \
-             mock.patch("sys.stdout"):
-            st.return_value.st_size = 1000
-            run.return_value = mock.Mock(
-                returncode=0,
-                stdout='<page width="595" height="110">'
+             mock.patch.object(verify_layout, "extract_pdf_text",
+                            return_value='<page width="595" height="110">'
                        '<line xMin="42" yMin="42" xMax="100" yMax="50"><word xMin="42" yMin="42" xMax="100" yMax="50">Professional Summary</word></line>'
                        '<line xMin="42" yMin="55" xMax="100" yMax="63"><word xMin="42" yMin="55" xMax="100" yMax="63">Skills</word></line>'
                        '<line xMin="42" yMin="68" xMax="100" yMax="76"><word xMin="42" yMin="68" xMax="100" yMax="76">Professional Experience</word></line>'
                        '<line xMin="42" yMin="81" xMax="100" yMax="89"><word xMin="42" yMin="81" xMax="100" yMax="89">Education</word></line>'
                        '<line xMin="42" yMin="94" xMax="100" yMax="99"><word xMin="42" yMin="94" xMax="100" yMax="99">Body</word></line>'
-                       '</page>')
+                       '</page>'), \
+             mock.patch("sys.stdout"):
+            st.return_value.st_size = 1000
             code = verify_layout.main()
         self.assertEqual(code, 0)
 
@@ -219,10 +217,9 @@ class VerifyLayoutCliTests(unittest.TestCase):
              mock.patch.object(verify_layout.Path, "stat") as st, \
              mock.patch.object(verify_layout, "validate_pdf",
                                side_effect=fake_validate), \
-             mock.patch.object(verify_layout.subprocess, "run") as run, \
+             mock.patch.object(verify_layout, "extract_pdf_text", return_value=""), \
              mock.patch("sys.stdout"):
             st.return_value.st_size = 1000
-            run.return_value = mock.Mock(returncode=1, stdout="")
             code = verify_layout.main()
         self.assertEqual(code, 1)
 
@@ -235,8 +232,8 @@ class VerifyLayoutCliTests(unittest.TestCase):
              mock.patch.object(verify_layout.Path, "stat") as st, \
              mock.patch.object(verify_layout, "validate_pdf",
                                side_effect=fake_validate), \
-             mock.patch.object(verify_layout.subprocess, "run",
-                               return_value=mock.Mock(returncode=1, stdout="")), \
+             mock.patch.object(verify_layout, "extract_pdf_text",
+                               side_effect=verify_layout.CheckError("boom")), \
              mock.patch("sys.stdout", out):
             st.return_value.st_size = 1000
             code = verify_layout.main()
@@ -252,13 +249,13 @@ class VerifyLayoutCliTests(unittest.TestCase):
                 '<line xMin="42" yMin="42" xMax="100" yMax="50"><word xMin="42" yMin="42" xMax="100" yMax="50">A</word></line>'
                 '<line xMin="42" yMin="60" xMax="100" yMax="70"><word xMin="42" yMin="60" xMax="100" yMax="70">B</word></line>'
                 '</page>')
-        run = mock.Mock(returncode=0, stdout=bbox)
+        run = bbox
         out = StringIO()
         with mock.patch.object(verify_layout.Path, "is_file", return_value=True), \
              mock.patch.object(verify_layout.Path, "stat") as st, \
              mock.patch.object(verify_layout, "validate_pdf",
                                side_effect=fake_validate), \
-             mock.patch.object(verify_layout.subprocess, "run", return_value=run), \
+             mock.patch.object(verify_layout, "extract_pdf_text", return_value=run), \
              mock.patch("sys.stdout", out):
             st.return_value.st_size = 1000
             code = verify_layout.main()
@@ -270,14 +267,13 @@ class VerifyLayoutCliTests(unittest.TestCase):
     def test_layout_problems_append_to_report(self):
         def fake_validate(*args_item, **kwargs):
             return {"passed": True, "problems": []}
-        run = mock.Mock(returncode=0)
-        run.return_value.stdout = "<page width='595' height='842'></page>"
+        run = "<page width='595' height='842'></page>"
         out = StringIO()
         with mock.patch.object(verify_layout.Path, "is_file", return_value=True), \
              mock.patch.object(verify_layout.Path, "stat") as st, \
              mock.patch.object(verify_layout, "validate_pdf",
                                side_effect=fake_validate), \
-             mock.patch.object(verify_layout.subprocess, "run", return_value=run), \
+             mock.patch.object(verify_layout, "extract_pdf_text", return_value=run), \
              mock.patch.object(verify_layout, "parse_pages", return_value=[]), \
              mock.patch.object(verify_layout, "check_layout",
                                return_value=[{"code": "bullet_edge", "detail": "x"}]), \

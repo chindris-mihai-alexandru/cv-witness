@@ -18,11 +18,11 @@ import tempfile
 from pathlib import Path
 
 if __package__:
-    from .cv_checks import CheckFailure
+    from .cv_checks import CheckError, CheckFailure, extract_pdf_text, run_tool as _bounded_run_tool
     from .cv_layout import page_fill_metrics, parse_pages
     from .render_cv import render_html
 else:
-    from cv_checks import CheckFailure
+    from cv_checks import CheckError, CheckFailure, extract_pdf_text, run_tool as _bounded_run_tool
     from cv_layout import page_fill_metrics, parse_pages
     from render_cv import render_html
 
@@ -32,7 +32,7 @@ SPACING_LADDER = (0.85, 0.9, 0.95, 1.0, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3,
 
 
 def run(*args):
-    return subprocess.run(args, check=True, capture_output=True, text=True).stdout
+    return _bounded_run_tool(list(args))
 
 
 BLOCK_FIELDS = {"SUMMARY_2", "SKILLS_BLOCK", "CERTS_BLOCK", "ROLES_BLOCK", "PROJECTS_BLOCK", "EDUCATION_BLOCK"}
@@ -108,11 +108,13 @@ def _space_candidate(fields, pdf, expected_text, margin_mm, scale, no_sandbox, m
     except CheckFailure as error:
         return {"scale": scale, "pages": error.report.get("pages", max_pages + 1),
                 "top_pt": None, "bottom_pt": None}
-    bbox = subprocess.run(["pdftotext", "-bbox-layout", str(pdf), "-"],
-                          capture_output=True, text=True)
-    if bbox.returncode != 0 or not bbox.stdout:
+    try:
+        bbox_text = extract_pdf_text(pdf, bbox=True)
+    except CheckError:
+        bbox_text = ""
+    if not bbox_text:
         return {"scale": scale, "pages": 0, "top_pt": None, "bottom_pt": None}
-    metrics = page_fill_metrics(parse_pages(bbox.stdout))
+    metrics = page_fill_metrics(parse_pages(bbox_text))
     first = metrics[0] if metrics else {}
     return {"scale": scale, "pages": 1,
             "top_pt": first.get("top_pt"), "bottom_pt": first.get("bottom_pt")}

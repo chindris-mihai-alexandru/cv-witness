@@ -32,6 +32,8 @@ public; their entries are consolidated summaries, not commit-for-commit notes.
 
 ### Fixed
 
+- Shared bounded PDF extraction: every `pdftotext`/`pdffonts` call now goes through `cv_checks.run_tool` (timeout, size cap, nonzero exit is an error) via `extract_pdf_text`/`read_text`. Previously `bullet_audit` exited 0 on a corrupt PDF, `humane_audit` raised a raw traceback, `ats_validate` ignored tool failures, and several calls were unbounded; a blank/image-only PDF also false-passed `bullet_audit`. All extraction paths now fail closed with exit 2, with regression coverage in `tests/test_pdf_extraction_robustness.py`. Remaining local `git` calls in the PII guard and exploration renderer gained explicit timeouts.
+
 - Balanced spacing: the `--fill-page` ladder now reaches 1.5, so a sparse one-page CV can close the page-fill gap without a manual `--spacing-scale` retry; dense CVs still drop scales that overflow the page.
 - Source formats: `cv_checks.read_text` accepts JSON source files for the number gate and fit evidence instead of rejecting them as unsupported input.
 - Page rotation: `validate_pdf` now fails a PDF whose pages are rotated, so a sideways export cannot pass delivery checks while the page box still reports A4 or Letter.

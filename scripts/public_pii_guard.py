@@ -90,7 +90,7 @@ def scan_tracked_files() -> list[str]:
     """Scan tracked files at HEAD without printing any finding values."""
     tracked = subprocess.run(
         ["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True,
-        check=True).stdout.split("\0")
+        check=True, timeout=30).stdout.split("\0")
     findings: list[str] = []
     for path in tracked:
         if not path:
@@ -112,7 +112,7 @@ def scan_commits() -> list[str]:
     """Scan commit author emails and messages for every author."""
     raw = subprocess.run(
         ["git", "log", "--format=%H%x1f%an%x1f%ae%x1f%B%x1e"],
-        cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        cwd=ROOT, capture_output=True, text=True, check=True, timeout=30).stdout
     findings: list[str] = []
     for record in raw.split("\x1e"):
         if not record.strip():

@@ -31,6 +31,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+try:
+    from cv_checks import CheckError, extract_pdf_text
+except ImportError:
+    from scripts.cv_checks import CheckError, extract_pdf_text
+
 # Conservative, low-noise marker sets. These are review prompts, not verdicts.
 CATEGORIES: dict[str, list[str]] = {
     "hype/buzzword": [
@@ -61,11 +66,7 @@ _COMPILED = {
 def extract_text(path: Path) -> str:
     suffix = path.suffix.lower()
     if suffix == ".pdf":
-        out = subprocess.run(
-            ["pdftotext", "-layout", str(path), "-"],
-            capture_output=True, text=True, check=True,
-        )
-        return out.stdout
+        return extract_pdf_text(path)
     raw = path.read_text(encoding="utf-8")
     if suffix in {".html", ".htm"}:
         raw = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", raw, flags=re.S | re.I)
@@ -97,7 +98,11 @@ def main(argv=None) -> int:
     ap.add_argument("--json", action="store_true", help="emit JSON findings")
     args = ap.parse_args(argv)
 
-    text = extract_text(args.cv.expanduser())
+    try:
+        text = extract_text(args.cv.expanduser())
+    except (CheckError, OSError, UnicodeError) as e:
+        print(f"humane-audit: {e}", file=sys.stderr)
+        return 2
     findings = scan(text)
 
     if args.json:

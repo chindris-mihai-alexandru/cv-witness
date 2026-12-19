@@ -78,6 +78,11 @@ def read_text(path, pdf_allowed=True):
         raise CheckError("Text input must be readable UTF-8.") from error
 
 
+def extract_pdf_text(path, bbox=False):
+    """Bounded pdftotext extraction; fails (never empty-passes) on tool error."""
+    return run_tool(["pdftotext", "-bbox-layout" if bbox else "-layout", str(path), "-"])
+
+
 def unique_object(pairs):
     result = {}
     for key, value in pairs:

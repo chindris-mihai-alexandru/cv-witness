@@ -30,18 +30,18 @@ class ATSValidationError(Exception):
 MAX_GREENHOUSE_PARSE_BYTES = 2_500_000
 
 
+try:
+    from cv_checks import CheckError, run_tool as _shared_run_tool
+except ImportError:
+    from scripts.cv_checks import CheckError, run_tool as _shared_run_tool
+
+
 def run_tool(cmd: list[str]) -> str:
-    """Run a command and return its stdout."""
+    """Shared bounded tool runner: nonzero exit is an error, not empty text."""
     try:
-        result = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        return result.stdout
-    except (OSError, subprocess.SubprocessError) as e:
-        raise ATSValidationError(f"Tool failed: {e}") from e
+        return _shared_run_tool(cmd)
+    except CheckError as e:
+        raise ATSValidationError(str(e)) from e
 
 
 def extract_text(pdf_path: str) -> str:
@@ -136,7 +136,11 @@ def check_pdf_hygiene(pdf_path: str) -> list[str]:
     if size > MAX_GREENHOUSE_PARSE_BYTES:
         issues.append(
             f"PDF is {size} bytes; Greenhouse documents a 2.5 MB parsing limit")
-    font_report = run_tool(["pdffonts", pdf_path]).splitlines()
+    try:
+        font_report = run_tool(["pdffonts", pdf_path]).splitlines()
+    except ATSValidationError:
+        issues.append("Could not inspect fonts (pdffonts failed); the PDF may be unreadable")
+        return issues
     font_rows = [line for line in font_report[2:] if line.strip()]
     if not font_rows:
         issues.append("No fonts found; the PDF may be image-only")

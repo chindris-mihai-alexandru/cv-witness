@@ -33,13 +33,13 @@ import sys
 from pathlib import Path
 
 if __package__:
-    from .cv_checks import CheckError, CheckFailure, MAX_BYTES, validate_pdf
+    from .cv_checks import CheckError, CheckFailure, MAX_BYTES, extract_pdf_text, validate_pdf
     from .cv_layout import (parse_pages, check_layout, PAGE_FILL_TOLERANCE_PT,
                             LAYOUT_TOLERANCE_PT, section_headings, right_aligned_dates,
                             check_bullet_date_clearance, layout_metrics, compare_baseline,
                             BASELINE_TOLERANCE_PT)
 else:
-    from cv_checks import CheckError, CheckFailure, MAX_BYTES, validate_pdf
+    from cv_checks import CheckError, CheckFailure, MAX_BYTES, extract_pdf_text, validate_pdf
     from cv_layout import (parse_pages, check_layout, PAGE_FILL_TOLERANCE_PT,
                            LAYOUT_TOLERANCE_PT, section_headings, right_aligned_dates,
                            check_bullet_date_clearance, layout_metrics, compare_baseline,
@@ -94,14 +94,16 @@ def main() -> int:
         return 2
 
     # Layout gate: date alignment, heading gaps, bullet edges and page fill.
-    bbox = subprocess.run(["pdftotext", "-bbox-layout", str(pdf), "-"],
-                          capture_output=True, text=True)
-    if bbox.returncode != 0 or not bbox.stdout:
+    try:
+        bbox_text = extract_pdf_text(pdf, bbox=True)
+    except CheckError:
+        bbox_text = ""
+    if not bbox_text:
         report["layout_problems"] = [{"code": "layout_check_unavailable",
                                       "detail": "pdftotext bbox produced no usable output"}]
     else:
         try:
-            pages = parse_pages(bbox.stdout)
+            pages = parse_pages(bbox_text)
             layout_problems = check_layout(
                 pages,
                 headings=section_headings(expected or ordered),

@@ -213,7 +213,7 @@ def adapt_source_map(source):
 def public_snapshot(root, destination, revision="HEAD"):
     """Validate tree metadata before asking Git for any tracked file contents."""
     tree = subprocess.run(["git", "-C", str(root), "ls-tree", "-r", "-z", revision],
-                          check=True, capture_output=True).stdout
+                          check=True, capture_output=True, timeout=120).stdout
     approved = []
     for record in tree.split(b"\0"):
         if not record:
@@ -233,7 +233,7 @@ def public_snapshot(root, destination, revision="HEAD"):
     if not approved:
         raise ValueError("No public tracked sources selected.")
     archive = subprocess.run(["git", "-C", str(root), "archive", revision, "--", *approved],
-                             check=True, capture_output=True,
+                             check=True, capture_output=True, timeout=120,
                              env={**os.environ, "GIT_LITERAL_PATHSPECS": "1"}).stdout
     destination.mkdir(mode=0o700, parents=True)
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:") as content:
@@ -366,7 +366,7 @@ def main(argv=None):
     codegraph = args.codegraph_skill.expanduser().resolve()
     glowmotion = args.glowmotion_skill.expanduser().resolve()
     output = ROOT / "assets" / "explore"
-    revision = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    revision = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], check=True, capture_output=True, text=True, timeout=30).stdout.strip()
     with tempfile.TemporaryDirectory(prefix="cv-witness-public-map-") as temporary:
         temporary = Path(temporary).resolve()
         snapshot = temporary / "cv-witness"
