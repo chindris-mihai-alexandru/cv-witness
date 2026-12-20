@@ -230,7 +230,7 @@ Run it last, then repeat the layout and text checks on the final file.
 
 ## ATS field validation (run before delivery)
 
-Run `scripts/ats_validate.py <rendered-cv.pdf>` to check contact fields, standard section headings, date patterns, fraud signals, ATS fields plus PDF hygiene (size and embedded fonts). This is a deterministic, read-only check. It removes known structural risks but cannot simulate vendor parsers; no local check can guarantee parsing by every ATS. For an extra low-risk channel, run `scripts/ats_text_export.py --fields fields.json --output CV.txt` where TXT is accepted or to review autofill manually. It emits one column, standard headings and real text from the approved fields, not a new design. An optional RMS XMP layer is documented below; it is not a substitute for vendor parsing.
+Run `scripts/ats_validate.py <rendered-cv.pdf>` to check contact fields, standard section headings, date patterns, fraud signals, ATS fields plus PDF hygiene (size and embedded fonts). Section headings must occupy their own line and dates must be present inside the work-history section; a certification date alone is not enough. Overlapping work-history ranges are reported as advisory (internal promotions legitimately overlap) and never fail the run. This is a deterministic, read-only check. It removes known structural risks but cannot simulate vendor parsers; no local check can guarantee parsing by every ATS. For an extra low-risk channel, run `scripts/ats_text_export.py --fields fields.json --output CV.txt` where TXT is accepted or to review autofill manually. It emits one column, standard headings and real text from the approved fields, not a new design. An optional RMS XMP layer is documented below; it is not a substitute for vendor parsing.
 
 
 

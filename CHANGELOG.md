@@ -8,6 +8,11 @@ public; their entries are consolidated summaries, not commit-for-commit notes.
 
 ## [Unreleased]
 
+
+### Fixed
+
+- ATS field checks: `check_ats_fields` no longer counts substrings as skills (`Java` in JavaScript, `Go` in Django) and no longer flags support-role vocabulary as skill-free; it uses a role-agnostic, stopword-filtered token count. `check_dates` requires dates in the work-history section, not only in certifications. `check_section_headings` requires headings to own a line, so a word inside a bullet cannot satisfy a section. Overlapping work-history dates are reported as advisory (`date_consistency`) because internal moves legitimately overlap.
+
 ## [1.1.0] - 2026-12-19
 
 ### Added

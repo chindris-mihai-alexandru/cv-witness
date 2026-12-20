@@ -478,3 +478,13 @@ class SectionHeadingLineTests(unittest.TestCase):
         issues = ats_validate.check_section_headings(text)
         self.assertTrue(any("SKILLS" in i for i in issues))
         self.assertTrue(any("EDUCATION" in i for i in issues))
+
+
+class DateConsistencyTests(unittest.TestCase):
+    def test_overlap_is_flagged_as_advisory(self):
+        text = ("PROFESSIONAL EXPERIENCE\nAcme\nEngineer Nov 2022 - Apr 2025\n"
+                "Acme\nSupport Aug 2022 - Jan 2023\n\nEDUCATION\nB.A.\n")
+        issues = ats_validate.check_date_consistency(text)
+        self.assertTrue(any("overlap" in i for i in issues))
+        self.assertEqual(ats_validate.check_date_consistency(
+            text.replace("Aug 2022 - Jan 2023", "Jan 2020 - Jun 2021")), [])

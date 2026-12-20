@@ -142,6 +142,49 @@ def check_dates(text: str) -> list[str]:
     return issues
 
 
+def check_date_consistency(text: str) -> list[str]:
+    """Advisory: flag overlapping work-history ranges for human review.
+
+    Parsers build a timeline from dates; overlapping full-time ranges can be
+    read as concurrent jobs and can confuse years-of-experience filters. This
+    is a review prompt, not a verdict: internal promotions and concurrent
+    responsibilities legitimately overlap.
+    """
+    match = re.search(r"(?:PROFESSIONAL |WORK )?(?:EXPERIENCE|EMPLOYMENT|HISTORY)\b", text, re.I)
+    if not match:
+        return []
+    history = text[match.end():]
+    cut = re.search(r"\b(?:PROJECTS|EDUCATION|CERTIFICATIONS|SKILLS|LANGUAGES)\b", history, re.I)
+    if cut:
+        history = history[:cut.start()]
+
+    months = {name: i for i, name in enumerate(
+        ("jan", "feb", "mar", "apr", "may", "jun",
+         "jul", "aug", "sep", "oct", "nov", "dec"))}
+    pattern = re.compile(
+        r"\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{4})\s*-\s*"
+        r"(?:(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{4})|present)",
+        re.I)
+    spans = []
+    for m in pattern.finditer(history):
+        start = int(m.group(2)) * 12 + months[m.group(1).lower()]
+        end_text = (m.group(3), m.group(4))
+        end = (int(end_text[1]) * 12 + months[end_text[0].lower()]
+               if end_text[0] else 999999)
+        if start <= end:
+            spans.append((start, end))
+    issues = []
+    for i, first in enumerate(spans):
+        for second in spans[i + 1:]:
+            overlap = min(first[1], second[1]) - max(first[0], second[0]) + 1
+            if overlap > 0:
+                issues.append(
+                    f"Work-history ranges overlap by about {overlap} month(s); "
+                    "confirm the dates were parsed against the right roles")
+                break
+    return issues[:3]
+
+
 def check_pdf_hygiene(pdf_path: str) -> list[str]:
     """Check deterministic, vendor-documented PDF parsing risks."""
     issues: list[str] = []
@@ -263,6 +306,7 @@ def validate_cv(pdf_path: str) -> dict:
         "contact_fields": check_contact_fields(text),
         "section_headings": check_section_headings(text),
         "dates": check_dates(text),
+        "date_consistency": check_date_consistency(text),
         "fraud_signals": check_fraud_signals(text),
         "ats_fields": check_ats_fields(text),
         "pdf_hygiene": check_pdf_hygiene(pdf_path),
@@ -292,13 +336,17 @@ def main() -> int:
         print(f"ats-validate: {e}", file=sys.stderr)
         return 2
 
-    # Print results
+    # Print results. Overlapping internal roles are legitimate, so date
+    # consistency is reported for review but never fails the run.
     all_issues = []
     for category, issues in results.items():
-        if issues:
-            print(f"\n[{category}]")
-            for issue in issues:
-                print(f"  - {issue}")
+        if not issues:
+            continue
+        advisory = category == "date_consistency"
+        print(f"\n[{category}]" + (" (advisory)" if advisory else ""))
+        for issue in issues:
+            print(f"  - {issue}")
+        if not advisory:
             all_issues.extend(issues)
 
     if all_issues:
