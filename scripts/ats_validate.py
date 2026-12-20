@@ -116,14 +116,24 @@ def check_dates(text: str) -> list[str]:
         r'\d{2}/\d{4}',
     ]
 
-    found_dates = False
-    for pattern in date_patterns:
-        if re.search(pattern, text):
-            found_dates = True
-            break
+    # Only dates attached to a work-history section count. A certification
+    # date alone used to make this check pass while every role had no dates,
+    # the exact "roles with no dates" parse failure vendors document.
+    match = re.search(
+        r"(?:PROFESSIONAL |WORK )?(?:EXPERIENCE|EMPLOYMENT|HISTORY)\b", text, re.I)
+    # With no recognizable work-history heading, fall back to the whole
+    # document: a bare text fragment has no section to scope to.
+    history = text[match.end():] if match else text
+    if match:
+        cut = re.search(
+            r"\b(?:PROJECTS|EDUCATION|CERTIFICATIONS|SKILLS|LANGUAGES)\b",
+            history, re.I)
+        if cut:
+            history = history[:cut.start()]
 
+    found_dates = any(re.search(pattern, history) for pattern in date_patterns)
     if not found_dates:
-        issues.append("No dates found in CV (expected format: 'Jan 2023' or '2023-01')")
+        issues.append("No dates found in the work history (expected format: 'Jan 2023' or '2023-01')")
 
     return issues
 

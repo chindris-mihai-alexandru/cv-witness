@@ -458,3 +458,14 @@ class SkillKeywordBoundaryTests(unittest.TestCase):
                 "SKILLS\nTicketing, IT helpdesk, SaaS, remote support tools, SLA management.\n\n"
                 "EDUCATION\nB.A. Economic Informatics (2020)\n")
         self.assertEqual(ats_validate.check_ats_fields(text), [])
+
+
+class DateScopeTests(unittest.TestCase):
+    def test_certification_date_does_not_cover_undated_roles(self):
+        text = ("PROFESSIONAL SUMMARY\nSupport engineer.\n\n"
+                "PROFESSIONAL EXPERIENCE\nAcme\nSupport\n  Resolved tickets.\n\n"
+                "CERTIFICATIONS\nAWS Certified AI Practitioner (AIF-C01), May 2026\n\n"
+                "EDUCATION\nB.A. (2020)\n")
+        self.assertTrue(any("work history" in i for i in ats_validate.check_dates(text)))
+        self.assertEqual(ats_validate.check_dates(
+            text.replace("Resolved tickets.", "Resolved tickets. Nov 2022 - Apr 2025")), [])
