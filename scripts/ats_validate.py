@@ -98,9 +98,13 @@ def _heading_text(value):
 def check_section_headings(text: str) -> list[str]:
     """Check standard headings in English or common EU/global aliases."""
     issues = []
-    normalized = _heading_text(text)
+    # A heading must own a line, not merely occur as a word in a bullet
+    # ("used my skills" or "continuing education" used to satisfy SKILLS
+    # and EDUCATION). Parsers identify sections by heading lines.
+    lines = [_heading_text(line.strip(" :\t")) for line in text.splitlines()]
     for heading, aliases in HEADING_ALIASES.items():
-        if not any(_heading_text(alias) in normalized for alias in aliases):
+        wanted = {_heading_text(alias) for alias in aliases}
+        if not any(line in wanted for line in lines):
             issues.append(f"Standard section heading not recognized: {heading}")
     return issues
 

@@ -469,3 +469,12 @@ class DateScopeTests(unittest.TestCase):
         self.assertTrue(any("work history" in i for i in ats_validate.check_dates(text)))
         self.assertEqual(ats_validate.check_dates(
             text.replace("Resolved tickets.", "Resolved tickets. Nov 2022 - Apr 2025")), [])
+
+
+class SectionHeadingLineTests(unittest.TestCase):
+    def test_heading_word_inside_prose_does_not_count(self):
+        text = ("PROFESSIONAL SUMMARY\nUsed my skills in Python daily.\n\n"
+                "EXPERIENCE\nAcme: managed continuing education budgets.\n")
+        issues = ats_validate.check_section_headings(text)
+        self.assertTrue(any("SKILLS" in i for i in issues))
+        self.assertTrue(any("EDUCATION" in i for i in issues))
