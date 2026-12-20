@@ -441,3 +441,20 @@ class PDFHygieneTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SkillKeywordBoundaryTests(unittest.TestCase):
+    def test_substring_matches_are_not_counted_as_skills(self):
+        # "java" inside JavaScript and "go" inside Django are not separate
+        # skills. The boundary-aware counter must not inflate this sparse CV.
+        text = ("PROFESSIONAL SUMMARY\nWorked with Django and JavaScript.\n\n"
+                "EDUCATION\nB.A. Economic Informatics (2020)\n")
+        self.assertTrue(any("Few extractable skill terms" in i
+                            for i in ats_validate.check_ats_fields(text)))
+
+    def test_support_role_vocabulary_is_not_flagged_as_skill_free(self):
+        text = ("PROFESSIONAL SUMMARY\nSupport engineer with AppDynamics, Jira, "
+                "Postman/Newman, PowerShell, SQL, Salesforce, incident escalation.\n\n"
+                "SKILLS\nTicketing, IT helpdesk, SaaS, remote support tools, SLA management.\n\n"
+                "EDUCATION\nB.A. Economic Informatics (2020)\n")
+        self.assertEqual(ats_validate.check_ats_fields(text), [])

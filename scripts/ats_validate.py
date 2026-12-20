@@ -199,20 +199,34 @@ def check_fraud_signals(text: str) -> list[str]:
     return issues
 
 
+_STOPWORDS = {
+    "and", "the", "for", "with", "from", "this", "that", "have", "has", "had",
+    "work", "worked", "with", "into", "your", "our", "their", "will", "are",
+    "was", "were", "you", "not", "but", "all", "any", "can", "use", "used",
+    "www", "http", "https", "com", "org", "net", "http", " gmail", "mailto",
+    "tel", "linkedin", "github", "huggingface", "face", "in", "of", "to",
+    "a", "an", "or", "as", "by", "at", "on", "and", "summary", "skills",
+    "experience", "education", "certifications", "projects", "languages",
+    "professional", "engineering", "engineer", "support", "customer",
+}
+
+
 def check_ats_fields(text: str) -> list[str]:
     """Check that ATS-parsable fields are present."""
     issues = []
 
-    # Check for skills section with common skill keywords
-    skill_keywords = [
-        "Python", "JavaScript", "TypeScript", "Java", "C++", "Go", "Rust",
-        "AWS", "Azure", "GCP", "Docker", "Kubernetes", "CI/CD",
-        "React", "Vue", "Angular", "Node.js", "FastAPI", "Django",
-    ]
-
-    found_skills = [kw for kw in skill_keywords if kw.lower() in text.lower()]
-    if len(found_skills) < 3:
-        issues.append(f"Few recognizable skills found ({len(found_skills)}): {found_skills}")
+    # A skills section must expose plain, extractable tool names. The old
+    # substring whitelist had two defects: "go" matched "Django" and "java"
+    # matched "JavaScript" (false pass), while a legitimate support CV listing
+    # AppDynamics/Jira/Postman/Newman/SQL was flagged as skill-free (false
+    # alarm). Use a role-agnostic boundary-aware token count instead of a
+    # software-engineering-only whitelist.
+    found_skills = {
+        token for token in re.findall(r"[A-Za-z][A-Za-z0-9+#./-]{2,}", text)
+        if token.lower() not in _STOPWORDS
+    }
+    if len(found_skills) < 6:
+        issues.append("Few extractable skill terms found; name tools in plain text")
 
     # Check for education keywords. Degrees vary by country; B.Sc. and BSc are
     # as legitimate as B.S. and must not be flagged as missing education.
