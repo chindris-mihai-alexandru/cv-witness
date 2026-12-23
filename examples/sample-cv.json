@@ -22,6 +22,7 @@
     "EDUCATION_BLOCK": "  <p>B.Sc. Computer Science, Sample University (fictional), 2020</p>\n  <p>Applied Software Testing course, Sample Learning Institute (fictional), 2021</p>",
     "SUMMARY_2": "",
     "SKILLS_BLOCK": "  <p><em>Application development:</em> Python services and TypeScript interfaces for internal reporting, with SQL queries.</p>\n  <p><em>Testing:</em> pytest for API behavior, Playwright for browser workflows, and clear reproduction steps.</p>\n  <p><em>Release work &amp; documentation:</em> Git reviews, CI, deployment checklists, rollback notes and setup guides.</p>",
-    "HUGGINGFACE_URL": "https://huggingface.co/example-user"
+    "HUGGINGFACE_URL": "https://huggingface.co/example-user",
+    "CREDLY_URL": "https://www.credly.com/users/mihai-alexandru-chindris/badges/credly"
   }
 }
