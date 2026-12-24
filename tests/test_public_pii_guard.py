@@ -48,6 +48,21 @@ class PublicPIIGuardTest(unittest.TestCase):
         self.assertIn("application-specific employer", joined)
         self.assertIn("non-public author email", joined)
 
+    def test_profile_urls_and_name_variants_are_flagged(self):
+        credly = "https://www.credly" + ".com/users/" + "someone"
+        github_repo = "https://github.com/" + "chindris-mihai-alexandru/other-repo"
+        self.assertTrue(self.guard.scan_text(credly, "examples/sample-cv.json"))
+        self.assertTrue(self.guard.scan_text(github_repo, "examples/sample-cv.json"))
+        # The public cv-witness repository URL and fictional example URLs stay allowed.
+        allowed_repo = "https://github.com/" + "chindris-mihai-alexandru/cv-witness"
+        self.assertEqual(self.guard.scan_text(allowed_repo, "README.md"), [])
+        self.assertEqual(self.guard.scan_text("https://example.com/credly", "examples/sample-cv.json"), [])
+        # Romanian name spellings: comma-below, cedilla and caron variants.
+        for variant in ("Chindri" + chr(0x219), "Chindri" + chr(0x15F), "Chindri" + chr(0x161)):
+            self.assertTrue(
+                self.guard.scan_text(f"Mihai-Alexandru {variant}", "examples/sample-cv.json"),
+                variant.encode("unicode_escape").decode())
+
     def test_vercel_token_is_flagged(self):
         token = "vck_" + "A" * 24
         self.assertTrue(self.guard.scan_text(token))

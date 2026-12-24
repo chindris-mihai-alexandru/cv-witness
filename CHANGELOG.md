@@ -11,6 +11,10 @@ public; their entries are consolidated summaries, not commit-for-commit notes.
 
 ### Fixed
 
+- Template contact header: the Credly link is now a single-letter `C` arc icon placed immediately after LinkedIn, icon-only like the other social icons (label in `title`/`aria-label`/`sr-only`, no `<text>` SVG element, no trailing separator after the final site span). The synthetic sample's `CREDLY_URL` uses an `example.com` placeholder.
+- Parser-safe text export (`ats_text_export.py`) now includes `CREDLY_URL` in the contact links, in template order; it was silently dropped when the field was added to the template.
+- Public PII guard now flags Credly profile URLs and personal GitHub URLs outside the allowed `cv-witness` repository URL, and recognises the maintainer name with the Romanian cedilla/caron spellings as well as comma-below. Regression tests cover the profile URLs, the icon order/icon-only contract, and the text-export contact line.
+
 - ATS field checks: `check_ats_fields` no longer counts substrings as skills (`Java` in JavaScript, `Go` in Django) and no longer flags support-role vocabulary as skill-free; it uses a role-agnostic, stopword-filtered token count. `check_dates` requires dates in the work-history section, not only in certifications. `check_section_headings` requires headings to own a line, so a word inside a bullet cannot satisfy a section. Overlapping work-history dates are reported as advisory (`date_consistency`) because internal moves legitimately overlap.
 
 ## [1.1.0] - 2026-12-19

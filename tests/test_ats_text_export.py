@@ -19,6 +19,7 @@ class ATSTextExportTest(unittest.TestCase):
         self.assertEqual(positions, sorted(positions))
         self.assertIn("Alex Morgan", text)
         self.assertIn("alex@example.com", text)
+        self.assertIn("https://example.com/credly", text)
         self.assertIn("B.Sc. Computer Science", text)
         self.assertIn("Software Engineer - Jan 2023 - Present", text)
         self.assertIn("Report Desk - fictional reporting project; Python, FastAPI, SQLite - 2024", text)

@@ -13,8 +13,10 @@ clearly synthetic fixtures are allowed only in enumerated places:
 - github.com/chindris-mihai-alexandru/cv-witness repository URLs.
 
 Real personal email domains, real Romanian mobile numbers, personal site
-URLs, LinkedIn profile URLs, candidate names outside attribution paths, and
-application-specific employer names in commit messages are findings.
+URLs, LinkedIn and Credly profile URLs, personal GitHub URLs (the public
+cv-witness repository URL is allowed), candidate names outside attribution
+paths, and application-specific employer names in commit messages are
+findings.
 """
 
 from __future__ import annotations
@@ -27,7 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 MAINTAINER_NAME_RE = re.compile(
-    r"Mihai[- ]Alexandru\s+Chindri[sș]|Mihai\s+Chindri[sș]", re.I)
+    r"Mihai[- ]Alexandru\s+Chindri[sșşš]|Mihai\s+Chindri[sșşš]", re.I)
 MAINTAINER_ATTR_PREFIXES = (
     "LICENSE",
     ".claude-plugin/",
@@ -41,6 +43,13 @@ SYNTHETIC_PHONE_RE = re.compile(r"\+40\s*712\s*345\s*678")
 PERSONAL_SITE_RE = re.compile(r"https?://(?:www\.)?mihai\.codes\b", re.I)
 LINKEDIN_PROFILE_RE = re.compile(
     r"https?://(?:www\.)?linkedin\.com/in/", re.I)
+CREDLY_PROFILE_RE = re.compile(
+    r"https?://(?:www\.)?credly\.com/users/", re.I)
+# Any maintainer GitHub URL left after the allowed cv-witness repo URL is
+# stripped is a personal profile/repo leak (e.g. a real URL pasted into the
+# synthetic sample). Attribution paths are exempt, like the maintainer name.
+PERSONAL_GITHUB_RE = re.compile(
+    r"https?://github\.com/chindris-mihai-alexandru\b", re.I)
 SECRET_TOKEN_RE = re.compile(r"\bvck_[A-Za-z0-9]{20,}\b")
 ALLOWED_EMAIL_DOMAINS = {"example.com", "example.org", "example.net"}
 PUBLIC_CONTACT_EMAIL_DOMAINS = {
@@ -78,6 +87,11 @@ def scan_text(text: str, path: str = "") -> list[str]:
         findings.append(f"{path or 'commit'}: personal site URL")
     if LINKEDIN_PROFILE_RE.search(text):
         findings.append(f"{path or 'commit'}: LinkedIn profile URL")
+    if CREDLY_PROFILE_RE.search(text):
+        findings.append(f"{path or 'commit'}: Credly profile URL")
+    if not _is_attribution_path(path) and PERSONAL_GITHUB_RE.search(
+            ALLOWED_REPO_URL_RE.sub(" ", text)):
+        findings.append(f"{path or 'commit'}: personal GitHub URL")
     if SECRET_TOKEN_RE.search(text):
         findings.append(f"{path or 'commit'}: Vercel API token")
     if MAINTAINER_NAME_RE.search(text) and not _is_attribution_path(path):

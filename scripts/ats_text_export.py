@@ -59,7 +59,7 @@ def plain_text(fields: dict) -> str:
         (fields.get("PHONE") or "").strip(),
     ]
     links = []
-    for key in ("LINKEDIN_URL", "GITHUB_URL", "SITE_URL", "HUGGINGFACE_URL"):
+    for key in ("LINKEDIN_URL", "CREDLY_URL", "GITHUB_URL", "HUGGINGFACE_URL", "SITE_URL"):
         value = (fields.get(key) or "").strip()
         if value and value not in links:
             links.append(value)

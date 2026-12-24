@@ -113,6 +113,27 @@ class FillTemplateTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, 1)
         self.assertEqual(json.loads(output.getvalue())["problems"][0]["code"], "page_limit")
 
+    def test_contact_icons_order_and_credly_is_icon_only(self):
+        import re as _re
+        root = Path(rs.__file__).resolve().parents[1]
+        template = (root / "template.html").read_text(encoding="utf-8")
+        contact = _re.search(r'<div class="contact">(.*?)</div>', template, _re.S).group(1)
+        order = _re.findall(r'href="(?:mailto:|tel:)?\{\{([A-Z_]+)', contact)
+        self.assertEqual(order, ["LOCATION_MAP_URL", "EMAIL", "PHONE_DIGITS",
+                                 "LINKEDIN_URL", "CREDLY_URL", "GITHUB_URL",
+                                 "HUGGINGFACE_URL", "SITE_URL"])
+        # Icon-only links (LinkedIn/Credly/GitHub/Hugging Face) carry their
+        # label in title/aria-label/sr-only only; SVG must not rely on <text>,
+        # whose rendering depends on the headless font stack.
+        self.assertNotIn("<text", contact)
+        for label in ("LinkedIn", "Credly", "GitHub", "Hugging Face"):
+            self.assertIn(f'<span class="sr-only">{label}</span>', contact)
+        credly = _re.search(r'href="\{\{CREDLY_URL\}\}"[^>]*>(.*?)</a>', contact, _re.S).group(1)
+        visible = _re.sub(r'<svg.*?</svg>|<span class="sr-only">.*?</span>', "", credly, flags=_re.S)
+        self.assertEqual(visible.strip(), "")
+        # The final contact span carries no trailing separator.
+        self.assertFalse(contact.rstrip().endswith("·"))
+
     def test_sample_fields_match_canonical_template(self):
         import json
         from pathlib import Path
