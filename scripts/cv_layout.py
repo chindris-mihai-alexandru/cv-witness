@@ -61,14 +61,24 @@ def _matches(row, target):
 
 
 def _gaps_before(pages, targets, exact=False):
-    """Gap above each matching row; rows that open a page have no measurable gap."""
+    """Gap above each matching row; rows that open a page have no measurable gap.
+
+    Invisible sr-only micro-rows (0.1pt text on the contact baseline) are
+    skipped when finding the previous row: they are not visual content, and
+    measuring from them inflates the first heading's gap by the contact
+    line's below-baseline box, which grows with the body font size.
+    """
     found, gaps = 0, []
     for page in pages:
-        for index, row in enumerate(page["rows"]):
+        rows = page["rows"]
+        for index, row in enumerate(rows):
             if any(row["text"] == t if exact else _matches(row, t) for t in targets):
                 found += 1
-                if index:
-                    gaps.append(row["y0"] - page["rows"][index - 1]["y1"])
+                prev = index - 1
+                while prev >= 0 and rows[prev]["y1"] - rows[prev]["y0"] < 1.0:
+                    prev -= 1
+                if prev >= 0:
+                    gaps.append(row["y0"] - rows[prev]["y1"])
     return found, gaps
 
 

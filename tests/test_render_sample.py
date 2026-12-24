@@ -113,6 +113,17 @@ class FillTemplateTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, 1)
         self.assertEqual(json.loads(output.getvalue())["problems"][0]["code"], "page_limit")
 
+    def test_apply_font_scales_body_small_and_leading_within_bounds(self):
+        source = ":root { --font: 9.3pt; --small: 8.8pt; --lh: 1.2; }"
+        out = rs._apply_font(source, font_pt=10.0, line_height=1.15)
+        self.assertIn("--font: 10.0pt", out)
+        self.assertIn("--small: 9.46pt", out)
+        self.assertIn("--lh: 1.15", out)
+        self.assertEqual(rs._apply_font(source), source)
+        for kwargs in ({"font_pt": 7.9}, {"font_pt": 14.1}, {"line_height": 0.9}, {"line_height": 1.7}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                rs._apply_font(source, **kwargs)
+
     def test_contact_icons_order_and_credly_is_icon_only(self):
         import re as _re
         root = Path(rs.__file__).resolve().parents[1]

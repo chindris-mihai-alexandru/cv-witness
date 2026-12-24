@@ -17,6 +17,18 @@ import verify_layout
 cv_layout = importlib.import_module("cv_layout")
 
 
+class GapsBeforeTests(unittest.TestCase):
+    def test_sr_only_micro_rows_are_skipped_as_previous_row(self):
+        pages = [{"rows": [
+            {"y0": 0.0, "y1": 10.0, "text": "body row"},
+            {"y0": 20.0, "y1": 20.11, "text": "linkedin credly github"},
+            {"y0": 32.0, "y1": 42.0, "text": "professional summary"},
+        ]}]
+        found, gaps = cv_layout._gaps_before(pages, ["professional summary"], exact=True)
+        self.assertEqual(found, 1)
+        self.assertEqual(gaps, [22.0])  # measured from the body row, not the 0.1pt sr-only row
+
+
 class PageFillTests(unittest.TestCase):
     def test_page_fill_metrics_reports_top_bottom_and_excess(self):
         pages = [{"width": 595, "height": 842, "rows": [

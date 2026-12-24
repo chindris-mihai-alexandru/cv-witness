@@ -9,7 +9,13 @@ public; their entries are consolidated summaries, not commit-for-commit notes.
 ## [Unreleased]
 
 
+### Added
+
+- Readability overrides: `render_fields(font_pt=..., line_height=...)` and `--font-pt`/`--line-height` CLI flags override the template body-size/leading tokens within legible bounds (8-14pt, 1.0-1.6), with `--small` keeping its template ratio. Published one-page guidance (10-12pt body, 1.15-1.25 leading) is reachable without editing `template.html` or shrinking type to fit.
+
 ### Fixed
+
+- Layout gate heading gaps: `_gaps_before` now skips invisible sr-only micro-rows (0.1pt text on the contact baseline) when measuring the gap above a heading; the artifact inflated the first heading's gap increasingly with body font size. The template first-heading construction is now uniform with every other heading (`header` margin-bottom 0; `h2:first-of-type` takes `var(--section)`).
 
 - Template contact header: the Credly link now embeds Credly's own favicon image (official 48x48 asset, PNG-encoded, bounded data-URI `<img>`) immediately after LinkedIn, icon-only like the other social icons (label in `title`/`aria-label`/`sr-only`, no trailing separator after the final site span). The renderer permits only signature-checked data-URI PNG images up to 512 KiB decoded; external resources remain forbidden. The synthetic sample's `CREDLY_URL` uses an `example.com` placeholder.
 - Parser-safe text export (`ats_text_export.py`) now includes `CREDLY_URL` in the contact links, in template order; it was silently dropped when the field was added to the template.

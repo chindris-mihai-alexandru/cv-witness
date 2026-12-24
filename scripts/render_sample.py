@@ -86,6 +86,27 @@ def _apply_spacing(source, scale):
     return source
 
 
+def _apply_font(source, font_pt=None, line_height=None):
+    """Override body size/leading tokens without touching layout or margins.
+
+    Guidance for one-page resumes puts body text at 10-12pt with 1.15-1.25
+    leading; the template default (9.3pt/1.2) sits below that. The small
+    token (contact line, dates, meta) keeps the template's 8.8/9.3 ratio so
+    hierarchy is preserved at larger sizes. Bounds keep overrides in the
+    legible range instead of manufacturing a fit with tiny type.
+    """
+    if font_pt is not None:
+        if not 8.0 <= font_pt <= 14.0:
+            raise ValueError("Body font size must stay within the legible 8-14pt range")
+        source = re.sub(r"--font:\s*[\d.]+pt", f"--font: {font_pt}pt", source)
+        source = re.sub(r"--small:\s*[\d.]+pt", f"--small: {round(font_pt * 8.8 / 9.3, 2)}pt", source)
+    if line_height is not None:
+        if not 1.0 <= line_height <= 1.6:
+            raise ValueError("Line height must stay within 1.0-1.6")
+        source = re.sub(r"--lh:\s*[\d.]+", f"--lh: {line_height}", source)
+    return source
+
+
 def choose_spacing_scale(candidates):
     """Pick the most balanced one-page spacing scale.
 
@@ -121,16 +142,19 @@ def _space_candidate(fields, pdf, expected_text, margin_mm, scale, no_sandbox, m
 
 
 def render_fields(fields, pdf, expected_text=(), no_sandbox=False, max_pages=1, margin_mm=None,
-                  spacing_scale=None):
+                  spacing_scale=None, font_pt=None, line_height=None):
     """Render any fields dict through the canonical template + checked renderer.
     This is the single house-style path: the public synthetic sample and any
     tailored CV use the same template and renderer, so their format matches.
     margin_mm overrides the page margins (e.g. 15 for the candidate baseline);
-    spacing_scale stretches the vertical rhythm to fill the page."""
+    spacing_scale stretches the vertical rhythm to fill the page;
+    font_pt/line_height override body size and leading (see _apply_font)."""
     template = (ROOT / "template.html").read_text(encoding="utf-8")
     filled = fill_template(template, fields)
     if margin_mm is not None:
         filled = _apply_margin(filled, margin_mm)
+    if font_pt is not None or line_height is not None:
+        filled = _apply_font(filled, font_pt=font_pt, line_height=line_height)
     if spacing_scale is not None:
         filled = _apply_spacing(filled, spacing_scale)
     return render_html(filled, pdf, max_pages=max_pages, expected_text=expected_text,
@@ -144,6 +168,8 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, help="PDF destination when --fields is given")
     parser.add_argument("--margin-mm", type=float, help="Uniform page margin in mm (candidate baseline is 15); default keeps the template margins")
     parser.add_argument("--spacing-scale", type=float, help="Multiply vertical rhythm (gaps, section/role spacing, list items) to fill a page evenly; 1 keeps the template")
+    parser.add_argument("--font-pt", type=float, help="Override body font size in pt (legible range 8-14); default keeps the template size")
+    parser.add_argument("--line-height", type=float, help="Override body line height multiplier (1.0-1.6); default keeps the template leading")
     parser.add_argument("--fill-page", action="store_true", help="Try a ladder of spacing scales and keep the most balanced one-page render (ignored with --spacing-scale)")
     parser.add_argument("--max-pages", type=int, default=1, help="Max pages allowed in the rendered PDF (default 1)")
     args = parser.parse_args(argv)
@@ -169,7 +195,7 @@ def main(argv=None):
             print(f"fill-page: chose spacing scale {chosen}")
             args.spacing_scale = chosen
         try:
-            report = render_fields(fields, args.output.expanduser().resolve(), expected_text=expected, no_sandbox=no_sandbox, margin_mm=args.margin_mm, max_pages=args.max_pages, spacing_scale=args.spacing_scale)
+            report = render_fields(fields, args.output.expanduser().resolve(), expected_text=expected, no_sandbox=no_sandbox, margin_mm=args.margin_mm, max_pages=args.max_pages, spacing_scale=args.spacing_scale, font_pt=args.font_pt, line_height=args.line_height)
         except CheckFailure as error:
             # Surface the structured report (problem codes, page count) instead
             # of collapsing every check failure into one generic message.
