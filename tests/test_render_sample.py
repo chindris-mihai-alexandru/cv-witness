@@ -128,6 +128,12 @@ class FillTemplateTests(unittest.TestCase):
         self.assertNotIn("<text", contact)
         for label in ("LinkedIn", "Credly", "GitHub", "Hugging Face"):
             self.assertIn(f'<span class="sr-only">{label}</span>', contact)
+        # The Credly glyph is the bold single-letter C traced from Credly's
+        # own favicon (filled letterform), not a generic stroked arc or the
+        # full Simple Icons wordmark scribble.
+        credly_svg = _re.search(r'href="\{\{CREDLY_URL\}\}"[^>]*>(<svg.*?</svg>)', contact, _re.S).group(1)
+        self.assertIn('fill="#3f3f46"', credly_svg)
+        self.assertIn('<path d="M17.48 ', credly_svg)
         credly = _re.search(r'href="\{\{CREDLY_URL\}\}"[^>]*>(.*?)</a>', contact, _re.S).group(1)
         visible = _re.sub(r'<svg.*?</svg>|<span class="sr-only">.*?</span>', "", credly, flags=_re.S)
         self.assertEqual(visible.strip(), "")
