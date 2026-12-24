@@ -128,15 +128,18 @@ class FillTemplateTests(unittest.TestCase):
         self.assertNotIn("<text", contact)
         for label in ("LinkedIn", "Credly", "GitHub", "Hugging Face"):
             self.assertIn(f'<span class="sr-only">{label}</span>', contact)
-        # The Credly glyph is the bold italic serif single-letter C matching
-        # Credly's favicon mark (filled letterform measured against the
-        # favicon mask), not a generic stroked arc or the full Simple Icons
-        # wordmark scribble. Credly publishes no single-letter SVG asset.
-        credly_svg = _re.search(r'href="\{\{CREDLY_URL\}\}"[^>]*>(<svg.*?</svg>)', contact, _re.S).group(1)
-        self.assertIn('fill="#3f3f46"', credly_svg)
-        self.assertIn('<path d="M 21.94 1.5 ', credly_svg)
+        # The Credly icon is Credly's own favicon image (48x48 official
+        # asset, PNG-encoded), embedded as a bounded data-URI PNG — not a
+        # hand-drawn/fabricated glyph, arc or wordmark.
+        import base64 as _b64
+        credly_img = _re.search(r'href="\{\{CREDLY_URL\}\}"[^>]*>(<img[^>]*>)', contact, _re.S).group(1)
+        self.assertNotIn("<svg", credly_img)
+        src = _re.search(r'src="data:image/png;base64,([^"]+)"', credly_img).group(1)
+        decoded = _b64.b64decode(src, validate=True)
+        self.assertEqual(decoded[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertLessEqual(len(decoded), 512 * 1024)
         credly = _re.search(r'href="\{\{CREDLY_URL\}\}"[^>]*>(.*?)</a>', contact, _re.S).group(1)
-        visible = _re.sub(r'<svg.*?</svg>|<span class="sr-only">.*?</span>', "", credly, flags=_re.S)
+        visible = _re.sub(r'<svg.*?</svg>|<img[^>]*>|<span class="sr-only">.*?</span>', "", credly, flags=_re.S)
         self.assertEqual(visible.strip(), "")
         # The final contact span carries no trailing separator.
         self.assertFalse(contact.rstrip().endswith("·"))

@@ -208,6 +208,26 @@ class RendererContractTests(unittest.TestCase):
                     with self.assertRaises(checks.CheckError):
                         render_cv.checked_source(source, "a4")
 
+    def test_data_uri_png_images_are_bounded_and_validated(self):
+        import base64 as _b64
+        png_1x1 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII="
+        ok = f'<style>@page{{size:A4;}}</style><img src="{png_1x1}" alt="">Fictional prose'
+        render_cv.validate_source(ok, "a4")  # must not raise
+        oversized = "data:image/png;base64," + _b64.b64encode(
+            b"\x89PNG\r\n\x1a\n" + b"\0" * render_cv.DATA_PNG_MAX_BYTES).decode()
+        rejected = [
+            f'<img src="{oversized}" alt="">',
+            '<img src="data:image/png;base64,aGVsbG8=" alt="">',  # "hello", not a PNG
+            '<img src="data:image/png;base64,!!!" alt="">',
+            '<img src="data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=" alt="">',
+            '<video src="data:image/png;base64,iVBORw0KGgo=">',
+        ]
+        for fragment in rejected:
+            with self.subTest(fragment=fragment[:40]):
+                with self.assertRaises(checks.CheckError):
+                    render_cv.validate_source(
+                        f"<style>@page{{size:A4;}}</style>{fragment}Fictional prose", "a4")
+
     def test_css_escaped_resource_loaders_are_rejected(self):
         styles = (
             r"@im\70 ort url(file:///tmp/private.css)",

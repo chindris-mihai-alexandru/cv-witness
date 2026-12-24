@@ -2,6 +2,8 @@
 """Render self-contained local HTML and check the PDF before publishing it."""
 
 import argparse
+import base64
+import binascii
 from html.parser import HTMLParser
 import json
 import os
@@ -69,6 +71,26 @@ def checked_source(path, paper):
     return validate_source(source, paper)
 
 
+# Embedded raster icons (e.g. an official favicon PNG) may ship as a data
+# URI, but only as a bounded, signature-checked PNG: external or relative
+# resources stay forbidden, and an oversized payload cannot bloat the render.
+DATA_PNG_MAX_BYTES = 512 * 1024
+_PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+def _is_bounded_data_png(value):
+    if not value or not re.fullmatch(r"data:image/png;base64,[A-Za-z0-9+/]+={0,2}", value):
+        return False
+    payload = value.split(",", 1)[1]
+    if len(payload) % 4:
+        return False
+    try:
+        decoded = base64.b64decode(payload, validate=True)
+    except (binascii.Error, ValueError):
+        return False
+    return len(decoded) <= DATA_PNG_MAX_BYTES and decoded.startswith(_PNG_SIGNATURE)
+
+
 class SourcePreflight(HTMLParser):
     """Inspect markup and style declarations, not the candidate's prose."""
 
@@ -84,6 +106,8 @@ class SourcePreflight(HTMLParser):
         if tag == "meta" and attributes.get("http-equiv", "").lower() == "refresh":
             raise CheckError("Source HTML cannot redirect the rendering browser.")
         for key, value in attrs:
+            if key == "src" and tag == "img" and _is_bounded_data_png(value or ""):
+                continue
             if key in {"src", "srcset", "poster", "background"} or key.startswith("on"):
                 raise CheckError("Render assets and active attributes must not load external content.")
             if key == "href" and tag != "a":
