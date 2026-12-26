@@ -124,6 +124,11 @@ class FillTemplateTests(unittest.TestCase):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 rs._apply_font(source, **kwargs)
 
+    def test_spacing_ladder_extends_below_085_for_dense_one_pagers(self):
+        self.assertIn(0.7, rs.SPACING_LADDER)
+        self.assertLessEqual(min(rs.SPACING_LADDER), 0.7)
+        self.assertEqual(rs.SPACING_LADDER, tuple(sorted(set(rs.SPACING_LADDER))))
+
     def test_contact_icons_order_and_credly_is_icon_only(self):
         import re as _re
         root = Path(rs.__file__).resolve().parents[1]

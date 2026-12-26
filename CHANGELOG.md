@@ -11,6 +11,7 @@ public; their entries are consolidated summaries, not commit-for-commit notes.
 
 ### Added
 
+- `--fill-page` spacing ladder now extends down to 0.6 (was floored at 0.85), so denser one-page CVs at a legible 10pt can be balanced by tighter gaps instead of failing to fit.
 - Readability overrides: `render_fields(font_pt=..., line_height=...)` and `--font-pt`/`--line-height` CLI flags override the template body-size/leading tokens within legible bounds (8-14pt, 1.0-1.6), with `--small` keeping its template ratio. Published one-page guidance (10-12pt body, 1.15-1.25 leading) is reachable without editing `template.html` or shrinking type to fit.
 
 ### Fixed
