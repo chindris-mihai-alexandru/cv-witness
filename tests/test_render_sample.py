@@ -78,6 +78,20 @@ class FillTemplateTests(unittest.TestCase):
         self.assertGreaterEqual(max(rs.SPACING_LADDER), 1.3)
         self.assertEqual(list(rs.SPACING_LADDER), sorted(rs.SPACING_LADDER))
 
+    def test_space_candidate_forwards_font_overrides(self):
+        captured = {}
+
+        def fake_render_fields(fields, pdf, **kwargs):
+            captured.update(kwargs)
+
+        with mock.patch.object(rs, "render_fields", side_effect=fake_render_fields), \
+                mock.patch.object(rs, "extract_pdf_text", side_effect=rs.CheckError("no bbox")):
+            result = rs._space_candidate({}, "x.pdf", (), 15, 0.9, False, 1,
+                                         font_pt=10.0, line_height=1.15)
+        self.assertEqual(captured.get("font_pt"), 10.0)
+        self.assertEqual(captured.get("line_height"), 1.15)
+        self.assertEqual(result["scale"], 0.9)
+
     def test_choose_spacing_scale_prefers_the_most_balanced_one_page(self):
         candidates = [
             {"scale": 1.2, "pages": 2},

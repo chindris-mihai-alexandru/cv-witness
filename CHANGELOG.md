@@ -9,6 +9,10 @@ public; their entries are consolidated summaries, not commit-for-commit notes.
 ## [Unreleased]
 
 
+### Fixed
+
+- `--fill-page` candidates now forward `--font-pt`/`--line-height` overrides to the probe renders; previously the ladder was measured at the template type size while the final render used the overrides, so a fitting scale could be missed or wrongly chosen.
+
 ### Added
 
 - `--fill-page` spacing ladder now extends down to 0.6 (was floored at 0.85), so denser one-page CVs at a legible 10pt can be balanced by tighter gaps instead of failing to fit.

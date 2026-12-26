@@ -121,11 +121,13 @@ def choose_spacing_scale(candidates):
     return best["scale"]
 
 
-def _space_candidate(fields, pdf, expected_text, margin_mm, scale, no_sandbox, max_pages):
+def _space_candidate(fields, pdf, expected_text, margin_mm, scale, no_sandbox, max_pages,
+                     font_pt=None, line_height=None):
     """Render one spacing candidate and measure its page fill."""
     try:
         render_fields(fields, pdf, expected_text=expected_text, no_sandbox=no_sandbox,
-                      margin_mm=margin_mm, max_pages=max_pages, spacing_scale=scale)
+                      margin_mm=margin_mm, max_pages=max_pages, spacing_scale=scale,
+                      font_pt=font_pt, line_height=line_height)
     except CheckFailure as error:
         return {"scale": scale, "pages": error.report.get("pages", max_pages + 1),
                 "top_pt": None, "bottom_pt": None}
@@ -185,7 +187,8 @@ def main(argv=None):
                 directory = Path(temporary).resolve()
                 candidates = [
                     _space_candidate(fields, directory / f"{scale}.pdf", expected,
-                                     args.margin_mm, scale, no_sandbox, args.max_pages)
+                                     args.margin_mm, scale, no_sandbox, args.max_pages,
+                                     font_pt=args.font_pt, line_height=args.line_height)
                     for scale in SPACING_LADDER
                 ]
             chosen = choose_spacing_scale(candidates)
