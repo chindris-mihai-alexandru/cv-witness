@@ -168,6 +168,7 @@ BODY_HEADING_RE = re.compile(
     r"example projects?|day-to-day|about\b|"
     r"the role|position summary|responsibilities|nice to have|"
     r"benefits|who you are|what we offer|key responsibilities|"
+    r"what requirements|what we can offer|what will your responsibilities|"
     r"why (?:support|join|work|we)|what it.s like)",
     re.I | re.M,
 )
@@ -263,6 +264,8 @@ def read_text(path: str) -> str:
 # headers ("Aalborg, Copenhagen, Antwerp" names cities, not countries). Only
 # cities a candidate is plausibly targeting are listed; an unknown city stays
 # UNCLEAR rather than being guessed.
+_COUNTRY_CODES = {str(code).upper() for code in COUNTRY_ISO2.values()}
+
 CITY_COUNTRY = {
     # Denmark
     "aalborg": "DK", "copenhagen": "DK", "aarhus": "DK", "odense": "DK",
@@ -604,6 +607,15 @@ def extract_signals(posting: str) -> dict:
                 continue
             # "Azure, Citrix or infrastructure" is a list of alternatives, not a place.
             if re.match(r"\s+(?:and|&|or)\s+[A-Za-z]", header[m.end():]):
+                continue
+            # Only accept a City, Country pair whose city is known; company,
+            # degree-subject and department phrases otherwise masquerade as
+            # places ("Volkswagen Group Services, Portugal").
+            first = m.group(1).split(",")[0].strip().lower()
+            second = m.group(1).split(",", 1)[1].strip() if "," in m.group(1) else ""
+            if first not in CITY_COUNTRY:
+                continue
+            if not (country_iso2(second) or second.upper() in _COUNTRY_CODES):
                 continue
             candidate = _clean_place(m.group(1))
             if candidate and candidate.lower() not in {p.lower() for p in places}:

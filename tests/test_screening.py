@@ -83,6 +83,23 @@ class KnockoutSignalTests(unittest.TestCase):
         signals = knockout_check.extract_signals(posting)
         self.assertEqual(signals.get("location"), "Geneva, Switzerland")
 
+    def test_company_and_degree_lines_are_not_locations(self):
+        # A company line and degree/subject pairs in the requirements must not
+        # enter the location list; the explicit Lisbon line wins.
+        posting = (
+            "Junior AI & Data Engineer\n"
+            "Volkswagen Group Services, Portugal\n"
+            "Lisboa, PT, 1200-246\n"
+            "Job ID: 28674\n\n"
+            "What requirements are we looking for?\n"
+            "- Bachelor's degree in Computer Science, Engineering, or a related field.\n"
+            "- Some experience in Software Development, Data Engineering, or AI-related fields.\n"
+        )
+        signals = knockout_check.extract_signals(posting)
+        self.assertEqual(signals.get("locations"), ["Lisboa, PT"])
+        self.assertNotIn("Group Services, Portugal", signals.get("locations", []))
+        self.assertNotIn("Computer Science, Engineering", signals.get("locations", []))
+
     def test_middle_dot_header_city_with_work_mode(self):
         # Teamtailor headers: "Platform Services · Rotterdam · Hybrid". The city
         # sits between middle dots mid-line, not as a "City, Country" pair.

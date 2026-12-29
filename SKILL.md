@@ -431,6 +431,12 @@ locations; "Country - City" headers ("Hungary - Budapest") resolve to
 "Budapest, Hungary", and "City, On-site" / "City Office" headers ("Berlin,
 On-site") resolve to "Berlin, DE".
 
+Company lines, degree/subject pairs ("Computer Science, Engineering") and
+department fragments are not locations: the parser requires a known city plus
+a country or ISO code, and body headings end place detection before the
+requirements section. Regression-test any location change with a posting that
+has a company line and a degree list in the same header.
+
 It extracts candidate knockout signals from the posting and reports PASS / FAIL /
 UNCLEAR per signal. It never returns a single verdict. When a signal is UNCLEAR,
 confirm it against the posting's exact wording rather than assuming a pass.
