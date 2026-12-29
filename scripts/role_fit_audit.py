@@ -138,6 +138,12 @@ REQUIREMENT_HEADING = re.compile(
     r"experience and skills|minimum qualifications)\b",
     re.IGNORECASE,
 )
+# Section questions such as "What will your responsibilities be?" are headings,
+# not requirements, even though they contain a requirement cue word.
+QUESTION_HEADING = re.compile(
+    r"^(?:what|who|when|where|why|how)\b[^.]{0,90}\?$",
+    re.IGNORECASE,
+)
 # Headings that end a requirements block.
 STOP_HEADING = re.compile(
     r"\b(benefits?|about (?:us|the (?:role|team|company|job|position))|life at|perks|compensation|"
@@ -279,6 +285,8 @@ def extract_requirement_blocks(posting: str) -> list[dict]:
     for raw in posting.splitlines():
         line = raw.strip()
         if not line:
+            continue
+        if len(line) <= 90 and QUESTION_HEADING.search(line):
             continue
         if len(line) <= 90 and not line.endswith("."):
             if REQUIREMENT_HEADING.search(line):

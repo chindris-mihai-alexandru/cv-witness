@@ -114,6 +114,15 @@ Responsibilities
         self.assertEqual(report["summary"]["total"], 0)
         self.assertIn("warning", report)
 
+    def test_question_heading_is_not_a_requirement(self):
+        posting = ("What will your responsibilities be?\n"
+                   "- Assist with data processing pipelines.\n"
+                   "- Use Python to transform and validate data.\n")
+        report = self.audit(posting)
+        texts = [item["text"] for item in report["requirements"]]
+        self.assertNotIn("What will your responsibilities be?", texts)
+        self.assertEqual(report["requirement_count"], 2, texts)
+
     def test_location_line_is_not_a_requirement(self):
         report = self.audit(BULLET_POSTING + "\nRequirements\nLund, Sweden\n")
         self.assertEqual(report["requirement_count"], 5)
