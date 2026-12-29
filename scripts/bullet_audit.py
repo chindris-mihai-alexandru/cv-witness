@@ -38,17 +38,17 @@ class BulletAuditError(Exception):
 
 # Action verbs that signal owned work rather than exposure.
 ACTION_VERBS = {
-    "accelerated", "achieved", "added", "applied", "automated", "built", "cut", "delivered",
-    "deployed", "designed", "developed", "directed", "drove", "eliminated", "enabled",
-    "engineered", "established", "expanded", "generated", "grew", "headed",
-    "implemented", "improved", "increased", "integrated", "introduced", "launched", "led",
-    "maintained", "managed", "migrated", "modernized", "negotiated", "optimised", "optimized",
-    "owned", "pioneered", "produced", "programmed", "prototyped", "reduced", "refactored",
-    "released", "replaced", "resolved", "revamped", "scaled", "shipped", "simplified",
-    "solved", "streamlined", "supported", "trained", "validated", "verified", "wrote",
-    "acted", "covered", "coordinated", "tracked", "monitored", "mentored", "documented",
-    "tested", "audited", "hardened", "instrumented", "measured", "published",
-    "configured", "completed", "directed",
+    "accelerated", "achieved", "added", "aligned", "applied", "automated", "built", "created",
+    "cut", "delivered", "deployed", "designed", "developed", "directed", "drove", "eliminated",
+    "enabled", "engineered", "established", "evaluated", "executed", "expanded", "generated", "grew",
+    "headed", "implemented", "improved", "increased", "integrated", "introduced", "kept",
+    "launched", "led", "learned", "maintained", "managed", "migrated", "modernized",
+    "negotiated", "optimised", "optimized", "owned", "pioneered", "produced", "programmed",
+    "prototyped", "raised", "reduced", "refactored", "released", "replaced", "resolved",
+    "revamped", "scaled", "shipped", "simplified", "solved", "streamlined", "supported",
+    "trained", "validated", "verified", "wrote", "acted", "covered", "coordinated", "tracked",
+    "monitored", "mentored", "documented", "tested", "audited", "hardened", "instrumented",
+    "measured", "published", "configured", "completed", "extended",
 }
 
 DUTY_VERBS = {
@@ -234,20 +234,30 @@ def bullets_from_source_html(source_html: str) -> list[str]:
     return bullets
 
 
+WORD_NUMBERS = {"one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"}
+
+
+def has_metric(bullet: str) -> bool:
+    """True for a digit/percentage or a spelled-out count."""
+    if METRIC_RE.search(bullet):
+        return True
+    return bool(set(re.findall(r"[a-z]+", bullet.lower())) & WORD_NUMBERS)
+
+
 def audit_bullet(bullet: str) -> dict:
     """Return the elements present and missing in one bullet."""
     first = re.split(r"[\s,;:()]+", bullet.strip().lower(), maxsplit=1)
     first_word = first[0].strip(".,;:") if first else ""
 
     has_action = first_word in ACTION_VERBS
-    has_metric = bool(METRIC_RE.search(bullet))
+    metric = has_metric(bullet)
     has_tool = bool(TOOL_RE.search(bullet))
     has_duty_verb = any(re.search(rf"\b{re.escape(v)}\b", bullet, re.I) for v in DUTY_VERBS)
 
     missing = []
     if not has_action:
         missing.append("action")
-    if not has_metric:
+    if not metric:
         missing.append("metric")
     if not has_tool:
         missing.append("tool")
@@ -256,7 +266,7 @@ def audit_bullet(bullet: str) -> dict:
         "bullet": bullet,
         "first_word": first_word,
         "action": has_action,
-        "metric": has_metric,
+        "metric": metric,
         "tool": has_tool,
         "duty_language": has_duty_verb,
         "missing": missing,

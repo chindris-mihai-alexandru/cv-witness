@@ -573,6 +573,8 @@ culture; Kununu is DACH-only; salary bands are posted ranges, not offers.
 Recruiters and AI screeners read for evidence, not duties: what you did (action),
 at what scale (metric), with what (tool). Run
 `scripts/bullet_audit.py CV.pdf` to flag bullets missing any of the three.
+The audit recognizes common action verbs and spelled-out counts (one..ten)
+as metrics; it is a review aid, not a delivery gate.
 
 ## Three-bullet block contract (enforced)
 
