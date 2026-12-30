@@ -33,7 +33,7 @@ The filesystem is the source of truth. `tests/test_readme_structure.py` fails wh
 | `references/` | Candidate-side rules and sourcing guidance. |
 | `references/company_lists/` | Public company lists used by screening tools. |
 | `scripts/` | Local tools, grouped below. |
-| `templates/` | Repeatable structured CV template. |
+| `templates/` | Structured CV template and the one-page cover-letter template (`cover-letter.html`). |
 | `tests/` | Synthetic contracts and real PDF regressions. |
 
 `foundation.md`, `provenance.md` and tailored CVs are private and excluded by `.gitignore`.

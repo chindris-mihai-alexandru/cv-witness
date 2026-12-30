@@ -163,6 +163,36 @@ def render_fields(fields, pdf, expected_text=(), no_sandbox=False, max_pages=1, 
                        no_sandbox=no_sandbox, replace=True)
 
 
+COVER_LETTER_FIELDS = {"NAME", "ROLE", "COMPANY", "DATE", "LOCATION", "EMAIL", "LINKEDIN_URL", "GITHUB_URL", "BODY_HTML"}
+COVER_LETTER_BLOCK_FIELDS = {"BODY_HTML"}
+
+
+def render_cover_letter(fields, pdf, expected_text=(), no_sandbox=False, margin_mm=15):
+    """Render a one-page cover letter through the checked renderer.
+
+    fields: NAME, ROLE, COMPANY, DATE, LOCATION, EMAIL, LINKEDIN_URL,
+    GITHUB_URL (scalars, HTML-escaped) plus BODY_HTML (trusted paragraphs,
+    must use only <p>). The letter must still pass cover_letter_check and
+    the number gate before delivery; this only guarantees the format.
+    """
+    template = (ROOT / "templates" / "cover-letter.html").read_text(encoding="utf-8")
+    required = set(re.findall(r"\{\{([A-Z0-9_]+)\}\}", template))
+    if set(fields) != required:
+        raise ValueError(f"Cover-letter fields differ from template: missing={required - set(fields)}, extra={set(fields) - required}")
+
+    def fill(match):
+        name = match[1]
+        value = fields[name]
+        return value if name in COVER_LETTER_BLOCK_FIELDS else html.escape(value, quote=True)
+
+    filled = re.sub(r"\{\{([A-Z0-9_]+)\}\}", fill, template)
+    if margin_mm is not None:
+        filled = _apply_margin(filled, margin_mm)
+    headings = ("Kind regards", fields.get("NAME", ""))
+    return render_html(filled, pdf, max_pages=1, expected_text=expected_text or headings,
+                       no_sandbox=no_sandbox, replace=True)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, default=ROOT / "assets", help="Only synthetic PDF/PNG outputs are written here")
@@ -172,10 +202,25 @@ def main(argv=None):
     parser.add_argument("--spacing-scale", type=float, help="Multiply vertical rhythm (gaps, section/role spacing, list items) to fill a page evenly; 1 keeps the template")
     parser.add_argument("--font-pt", type=float, help="Override body font size in pt (legible range 8-14); default keeps the template size")
     parser.add_argument("--line-height", type=float, help="Override body line height multiplier (1.0-1.6); default keeps the template leading")
+    parser.add_argument("--cover-letter", type=Path, help="Render a cover-letter fields JSON (with a 'fields' key or bare dict) through templates/cover-letter.html instead of the CV template")
     parser.add_argument("--fill-page", action="store_true", help="Try a ladder of spacing scales and keep the most balanced one-page render (ignored with --spacing-scale)")
     parser.add_argument("--max-pages", type=int, default=1, help="Max pages allowed in the rendered PDF (default 1)")
     args = parser.parse_args(argv)
     no_sandbox = os.environ.get("CV_WITNESS_CI_NO_SANDBOX") == "1"
+    if args.cover_letter:
+        if not args.output:
+            raise ValueError("--cover-letter requires --output")
+        payload = json.loads(args.cover_letter.expanduser().read_text(encoding="utf-8"))
+        letter_fields = payload["fields"] if isinstance(payload, dict) and "fields" in payload else payload
+        try:
+            report = render_cover_letter(letter_fields, args.output.expanduser().resolve(),
+                                         no_sandbox=no_sandbox,
+                                         margin_mm=args.margin_mm if args.margin_mm is not None else 15)
+        except CheckFailure as error:
+            print(json.dumps(error.report, ensure_ascii=False, indent=2))
+            raise SystemExit(1)
+        print(f"Rendered cover letter {args.output}: {report.get('pages')} page(s), {report.get('text_words')} words, passed={report.get('passed')}.")
+        return
     if args.fields:
         if not args.output:
             raise ValueError("--fields requires --output")

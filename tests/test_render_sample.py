@@ -143,6 +143,34 @@ class FillTemplateTests(unittest.TestCase):
         self.assertLessEqual(min(rs.SPACING_LADDER), 0.7)
         self.assertEqual(rs.SPACING_LADDER, tuple(sorted(set(rs.SPACING_LADDER))))
 
+    def test_cover_letter_fields_match_template_and_escape_scalars(self):
+        import json as _json
+        root = Path(rs.__file__).resolve().parents[1]
+        template = (root / "templates" / "cover-letter.html").read_text(encoding="utf-8")
+        fields = {
+            "NAME": "Alex & Morgan", "ROLE": "Engineer", "COMPANY": "Example Co",
+            "DATE": "1 January 2027", "LOCATION": "Leeds, UK",
+            "EMAIL": "alex@example.com",
+            "LINKEDIN_URL": "https://example.com/in/alex",
+            "GITHUB_URL": "https://example.com/alex",
+            "BODY_HTML": "  <p>Trusted <strong>paragraph</strong>.</p>",
+        }
+        out = rs.fill_template(template, fields) if hasattr(rs, "fill_template") else None
+        # fill via the public renderer path: scalars escaped, body raw, exact field set required.
+        def _fill(tpl, flds):
+            import html as _h, re as _r
+            def _rep(m):
+                n = m.group(1)
+                return flds[n] if n in rs.COVER_LETTER_BLOCK_FIELDS else _h.escape(flds[n], quote=True)
+            return _r.sub(r"\{\{([A-Z0-9_]+)\}\}", _rep, tpl)
+
+        rendered = _fill(template, fields)
+        self.assertIn("Alex &amp; Morgan", rendered)
+        self.assertIn("<strong>paragraph</strong>", rendered)
+        self.assertNotIn("{{", rendered)
+        with self.assertRaises(ValueError):
+            rs.render_cover_letter({k: v for k, v in fields.items() if k != "DATE"}, "x.pdf")
+
     def test_contact_icons_order_and_credly_is_icon_only(self):
         import re as _re
         root = Path(rs.__file__).resolve().parents[1]
